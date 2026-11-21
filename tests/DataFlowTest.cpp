@@ -167,6 +167,40 @@ void scalarUpdates() {
         "overwriting an incremented scalar kills the prior definition");
 }
 
+void singleArgumentUpdate() {
+  const auto program = fixture(R"cpp(
+    int consume(unsigned value) { return value; }
+    int entry(int a, int b) {
+      unsigned index = a;
+      int previous = consume(index++);
+      index = b;
+      return index + previous;
+    }
+  )cpp");
+  const auto params = nodes(program, DataNodeKind::Parameter);
+  const auto output = nodes(program, DataNodeKind::Return).at(0);
+  check(
+      program.dataFlow->gaps().empty() &&
+          path(*program.dataFlow, params.at(0), output) &&
+          path(*program.dataFlow, params.at(1), output),
+      "single argument increment retains previous value and subsequent store");
+  const auto killed = fixture(R"cpp(
+    struct Reader { unsigned read(unsigned value) { return value; } };
+    int entry(int a, int b) {
+      Reader reader;
+      unsigned index = a;
+      reader.read(index++);
+      index = b;
+      return index;
+    }
+  )cpp");
+  const auto inputs = nodes(killed, DataNodeKind::Parameter);
+  const auto result = nodes(killed, DataNodeKind::Return).at(0);
+  check(!path(*killed.dataFlow, inputs.at(0), result) &&
+            path(*killed.dataFlow, inputs.at(1), result),
+        "member-call argument update does not prevent local overwrite");
+}
+
 void fieldIdentity() {
   const auto program = fixture(R"cpp(
     struct Pair { int first, second; };
@@ -480,6 +514,7 @@ void methodReceivers() {
 int main() {
   fieldIdentity();
   scalarUpdates();
+  singleArgumentUpdate();
   localFlow();
   memoryFlow();
   calls();

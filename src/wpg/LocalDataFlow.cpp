@@ -81,13 +81,35 @@ public:
     return true;
   }
 
+  bool TraverseDecompositionDecl(clang::DecompositionDecl *decl) {
+    // Candidate exclusion must inspect the same executed implicit expressions
+    // as body extraction, including any reference escapes in tuple getters.
+    if (!clang::RecursiveASTVisitor<Candidates>::TraverseDecompositionDecl(
+            decl))
+      return false;
+    if (decl->isCXXForRangeDecl() && !TraverseStmt(decl->getInit()))
+      return false;
+    for (auto *binding : decl->bindings()) {
+      if (auto *holder = binding->getHoldingVar())
+        if (!TraverseVarDecl(holder))
+          return false;
+      if (!TraverseStmt(binding->getBinding()))
+        return false;
+    }
+    return true;
+  }
+
   bool TraverseCXXForRangeStmt(clang::CXXForRangeStmt *loop) {
     if (!WalkUpFromCXXForRangeStmt(loop))
       return false;
     for (auto *child : loop->children()) {
       if (auto *decls = llvm::dyn_cast_or_null<clang::DeclStmt>(child)) {
         for (auto *decl : decls->decls()) {
-          if (auto *variable = llvm::dyn_cast<clang::VarDecl>(decl)) {
+          if (auto *decomposition =
+                  llvm::dyn_cast<clang::DecompositionDecl>(decl)) {
+            if (!TraverseDecompositionDecl(decomposition))
+              return false;
+          } else if (auto *variable = llvm::dyn_cast<clang::VarDecl>(decl)) {
             if (!TraverseVarDecl(variable))
               return false;
             if (variable->isCXXForRangeDecl() &&
@@ -184,6 +206,18 @@ private:
                                  clang::ExprWithCleanups>(parent)) {
       stmt = parent;
       parent = parents_.getParent(parent);
+    }
+    // C++17 sequences the callee/receiver before its argument. With one
+    // by-value argument there is no competing argument evaluation; the local
+    // candidate audit still rejects every address escape or reference use.
+    if (const auto *call = llvm::dyn_cast_or_null<clang::CallExpr>(parent);
+        call && context_.getLangOpts().CPlusPlus17 &&
+        !llvm::isa<clang::CXXOperatorCallExpr>(call) &&
+        call->getNumArgs() == 1 && call->getArg(0) == stmt) {
+      const auto *callee = call->getDirectCallee();
+      if (callee && !callee->isVariadic() && callee->getNumParams() == 1 &&
+          callee->getParamDecl(0)->getType()->isIntegerType())
+        return sequenced(call);
     }
     if (llvm::isa_and_nonnull<clang::CompoundStmt, clang::DeclStmt,
                               clang::ReturnStmt>(parent))

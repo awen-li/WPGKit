@@ -428,6 +428,23 @@ private:
       return true;
     }
 
+    bool TraverseDecompositionDecl(clang::DecompositionDecl *decl) {
+      // Keep the ordinary declaration/type traversal, then visit the executed
+      // implicit tuple holders that RecursiveASTVisitor omits by default.
+      if (!clang::RecursiveASTVisitor<Body>::TraverseDecompositionDecl(decl))
+        return false;
+      if (decl->isCXXForRangeDecl() && !TraverseStmt(decl->getInit()))
+        return false;
+      for (auto *binding : decl->bindings()) {
+        if (auto *holder = binding->getHoldingVar())
+          if (!TraverseVarDecl(holder))
+            return false;
+        if (!TraverseStmt(binding->getBinding()))
+          return false;
+      }
+      return true;
+    }
+
     bool TraverseCXXForRangeStmt(clang::CXXForRangeStmt *loop) {
       // RecursiveASTVisitor normally omits the compiler-generated iterator
       // setup, condition and increment. They execute and appear in the CFG;
@@ -439,7 +456,10 @@ private:
           for (auto *decl : decls->decls()) {
             // TraverseDecl skips implicit __begin/__end variables, including
             // their executed initializers. Visit these declarations directly.
-            if (auto *variable = llvm::dyn_cast<clang::VarDecl>(decl)) {
+            if (auto *decomposition = llvm::dyn_cast<clang::DecompositionDecl>(decl)) {
+              if (!TraverseDecompositionDecl(decomposition))
+                return false;
+            } else if (auto *variable = llvm::dyn_cast<clang::VarDecl>(decl)) {
               if (!TraverseVarDecl(variable))
                 return false;
               if (variable->isCXXForRangeDecl() &&
