@@ -1,5 +1,20 @@
 # WPGKit
 
+## Exact root definition contract
+
+Root selection accepts fixed definition constraints through `AnalysisOptions`:
+qualified name, source file and begin offset, native declaration USR, canonical
+signature, and optional compilation-unit main file. Matching happens during
+the existing extraction pass; retained selections contain numeric function IDs
+and owned metadata. Every constrained request must match exactly one captured
+definition before activation. Missing or ambiguous requests fail, without a
+qualified-name fallback. Multiple explicit overload selections may share a
+name. Unconstrained names still require one definition. This changes selection
+only: all supplied units are captured once, and callees/effects use the same
+incremental analysis. Repeated sessions and late imports retain the fixed
+selection contract. A selection names the stored representative definition;
+it does not substitute a discarded conflicting body.
+
 **Whole-Program Graph Toolkit** is a reusable C/C++ program-analysis library
 and command-line tool. It constructs call graphs with incremental points-to
 analysis, owned CFGs, an interprocedural CFG, and a data-flow graph.

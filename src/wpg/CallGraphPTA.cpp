@@ -6,6 +6,7 @@
 #include "DataFlowBuilder.h"
 #include "InterCFG.h"
 #include "ClangCFGLifter.h"
+#include "../clang/RootSelection.h"
 #include "clang/Analysis/CFG.h"
 #include "clang/AST/ASTContext.h"
 #include "clang/AST/DeclCXX.h"
@@ -379,7 +380,8 @@ public:
   explicit Engine(Profiler *profiler, FunctionFactObserver observe,
                   ExternalModules models, AnalysisOptions options)
       : models_(models), pta_(options), profiler_(profiler),
-        observe_(std::move(observe)), interCFG_(std::make_shared<InterCFG>()) {
+        observe_(std::move(observe)), interCFG_(std::make_shared<InterCFG>()),
+        rootSelection_(options.rootDefinitions) {
     if (!models_.isEmpty())
       modelEffects_.emplace(pta_);
   }
@@ -593,6 +595,8 @@ private:
                             clang::CFG *native, FunctionId function,
                             BodyFacts &body);
   llvm::Error beginRun(const std::vector<std::string> &roots, bool finalize);
+  llvm::Expected<std::vector<FunctionId>>
+  resolveRoots(const std::vector<std::string> &roots) const;
   llvm::Error solve();
   CallGraphResult snapshot(bool consume);
   void buildDataFlow(CallGraphResult &result, bool consume);
@@ -674,6 +678,7 @@ private:
   // A deque preserves references when extraction discovers another function.
   std::deque<Function> functions_;
   std::map<TextId, std::set<FunctionId>> rootDefinitions_;
+  RootSelection rootSelection_;
   VirtualDispatch virtualDispatch_;
   std::map<TextId, Andersen::Node> declarationNodes_;
   std::map<const clang::ValueDecl *, Andersen::Node> localNodes_;
@@ -2513,6 +2518,7 @@ void Engine::extract(clang::ASTContext &unit) {
     body.firstSite = sites_.size();
     pta_.beginCapture();
     captureCFG(*definition, id, body);
+    rootSelection_.capture(*definition, id);
     body.constraints = pta_.endCapture();
     body.endSite = sites_.size();
     body.limitations = std::move(limitations_);
@@ -2543,11 +2549,37 @@ void Engine::extract(clang::ASTContext &unit) {
   activeUnitId_ = {};
 }
 
+llvm::Expected<std::vector<FunctionId>>
+Engine::resolveRoots(const std::vector<std::string> &roots) const {
+  std::vector<FunctionId> rootIds;
+  for (const auto &root : roots) {
+    auto selected = rootSelection_.resolve(root);
+    if (!selected)
+      return selected.takeError();
+    if (*selected) {
+      rootIds.insert(rootIds.end(), (**selected).begin(), (**selected).end());
+      continue;
+    }
+    const auto found = rootDefinitions_.find(metadata_.find(root));
+    if (found->second.empty())
+      return llvm::createStringError(llvm::inconvertibleErrorCode(),
+                                     "missing root definition: %s",
+                                     root.c_str());
+    if (found->second.size() != 1)
+      return llvm::createStringError(llvm::inconvertibleErrorCode(),
+                                     "ambiguous root: %s", root.c_str());
+    rootIds.push_back(*found->second.begin());
+  }
+  return rootIds;
+}
+
 llvm::Error Engine::beginRun(const std::vector<std::string> &roots,
                              bool finalize) {
   if (roots.empty())
     return llvm::createStringError(llvm::inconvertibleErrorCode(),
                                    "at least one root is required");
+  if (auto error = rootSelection_.validate(roots))
+    return error;
   std::set<TextId> requestedRoots;
   for (const auto &root : roots)
     requestedRoots.insert(metadata_.intern(root));
@@ -2566,18 +2598,9 @@ llvm::Error Engine::beginRun(const std::vector<std::string> &roots,
             root != rootDefinitions_.end())
           root->second.insert(function.id);
   }
-  std::vector<FunctionId> rootIds;
-  for (const auto &root : roots) {
-    const auto found = rootDefinitions_.find(metadata_.find(root));
-    if (found->second.empty())
-      return llvm::createStringError(llvm::inconvertibleErrorCode(),
-                                     "missing root definition: %s",
-                                     root.c_str());
-    if (found->second.size() != 1)
-      return llvm::createStringError(llvm::inconvertibleErrorCode(),
-                                     "ambiguous root: %s", root.c_str());
-    rootIds.push_back(*found->second.begin());
-  }
+  auto rootIds = resolveRoots(roots);
+  if (!rootIds)
+    return rootIds.takeError();
   roots_ = requestedRoots;
   overlayMayChange_ |= finalize && !finalized_;
   if (finalize && !finalized_) {
@@ -2601,7 +2624,7 @@ llvm::Error Engine::beginRun(const std::vector<std::string> &roots,
         enqueueFallback(i);
   }
   pta_.replay(std::exchange(globalFacts_, {}));
-  for (const auto &root : rootIds) {
+  for (const auto &root : *rootIds) {
     auto &function = functionAt(root);
     if (!function.root) {
       function.root = true;

@@ -39,6 +39,7 @@ add_library(wpgkit_objects OBJECT
   src/wpg/ProgramInputs.cpp
   src/clang/ClangCFGLifter.cpp
   src/clang/ClangDataFlow.cpp
+  src/clang/RootSelection.cpp
   src/external/ExternalEffects.cpp
   src/external/ExternalModules.cpp)
 set_target_properties(wpgkit_objects PROPERTIES POSITION_INDEPENDENT_CODE ON)
