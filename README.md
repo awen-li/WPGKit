@@ -22,6 +22,10 @@ analysis, owned CFGs, an interprocedural CFG, and a data-flow graph.
 Clients can query `DataFlowGraph::memoryTargets(event, write)` for existing
 memory partitions or exact locations, including explicit unknown targets.
 An exact abstract location does not establish a unique concrete allocation.
+The separate `uniqueStorage` result requires one resolved location with
+allocation evidence: currently a non-array, non-thread-local static-storage
+variable. Aliases retain the same evidence; ambiguous and unknown accesses
+do not. Frame objects and heap allocation sites remain non-unique by default.
 `InterCFG::recursiveBodies()` identifies bodies on known call cycles; missing
 call targets still require conservative treatment. Both queries reuse the
 owned graphs and do not invoke or restart points-to analysis.

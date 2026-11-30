@@ -116,6 +116,9 @@ MemoryTargets DataFlowGraph::memoryTargets(DataNodeId event, bool write) const {
       std::unique(result.locations.begin(), result.locations.end()),
       result.locations.end());
   result.unknown |= result.locations.empty();
+  result.uniqueStorage =
+      !result.unknown && result.exact && result.locations.size() == 1 &&
+      node(result.locations.front())->uniqueStorage;
   return result;
 }
 

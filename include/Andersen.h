@@ -87,6 +87,10 @@ public:
   }
 
   Node addNode();
+  // A non-summary object with one process-wide storage instance. This is
+  // allocation provenance, independent of whether its contents are unknown.
+  void markUniqueStorage(Node node) { nodes_.at(node).uniqueStorage = true; }
+  bool uniqueStorage(Node node) const { return nodes_.at(node).uniqueStorage; }
   void address(Node destination, Node object); // p = &o
   void copy(Node destination, Node source);    // p = q
   void load(Node destination, Node pointer);   // p = *q
@@ -192,6 +196,7 @@ private:
     bool unknown = false;
     bool havoc = false;
     bool externallyAffected = false;
+    bool uniqueStorage = false;
   };
 
   void include(Node destination, Node source);

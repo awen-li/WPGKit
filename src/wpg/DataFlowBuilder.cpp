@@ -270,7 +270,9 @@ private:
         auto [found, added] = regions.try_emplace(partition.root(object));
         if (added)
           found->second = graph->addNode(
-              {{}, DataNodeKind::Memory, partition.root(object)});
+              {{}, DataNodeKind::Memory, partition.root(object),
+               !partition.summaries.contains(partition.root(object)) &&
+                   pta.uniqueStorage(object)});
         region = found->second;
         if (pta.fieldSensitive() &&
             (!access.indirect ||
@@ -280,7 +282,8 @@ private:
             cell->second =
                 !partition.summaries.contains(partition.root(object))
                     ? region
-                    : graph->addNode({{}, DataNodeKind::Memory, object});
+                    : graph->addNode({{}, DataNodeKind::Memory, object,
+                                      pta.uniqueStorage(object)});
             if (cell->second != region)
               graph->addEdge(region, cell->second, DataEdgeKind::Location);
           }

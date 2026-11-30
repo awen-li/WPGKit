@@ -830,6 +830,10 @@ Andersen::Node Engine::nodeFor(const clang::ValueDecl *decl) {
   const auto create = [&] {
     const auto node = pta_.addNode();
     const auto *variable = llvm::dyn_cast<clang::VarDecl>(decl);
+    if (variable && variable->hasGlobalStorage() &&
+        variable->getTLSKind() == clang::VarDecl::TLS_None &&
+        !variable->getType()->isArrayType())
+      pta_.markUniqueStorage(node);
     if (llvm::isa<clang::FieldDecl>(decl) ||
         (variable && variable->hasGlobalStorage())) {
       externalStorage_.insert(node);

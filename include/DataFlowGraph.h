@@ -50,6 +50,9 @@ struct DataNode final {
   // object ID for Memory. Variable identity is distinct from definition sites.
   // Receiver holds a direct object's PTA storage ID, or UINT32_MAX otherwise.
   std::uint32_t slot = 0;
+  // Only Memory nodes: one concrete storage object, not a partition/activation
+  // summary. Does not imply known contents or non-aliasing accesses.
+  bool uniqueStorage = false;
 };
 
 struct DataEdge final {
@@ -75,6 +78,8 @@ struct MemoryTargets final {
   std::vector<DataNodeId> locations;
   bool exact = false;
   bool unknown = true;
+  // Strong-update evidence: exactly one known, non-summary storage object.
+  bool uniqueStorage = false;
 };
 
 // Owned MAY data dependencies, not control dependence or execution semantics.

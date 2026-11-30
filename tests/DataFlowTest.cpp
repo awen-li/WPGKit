@@ -525,6 +525,7 @@ void entryObjectStorage() {
   const auto storage = graph.memoryTargets(input, true);
   check(storage.exact && !storage.unknown && storage.locations.size() == 1,
         "by-value root record retains its addressable storage");
+  check(!storage.uniqueStorage, "a frame location is not globally unique storage");
   bool receiver = false, unknownCallback = false;
   for (auto node : nodes(program, DataNodeKind::Receiver)) {
     const auto access = graph.memoryTargets(node, false);
@@ -546,9 +547,37 @@ void entryObjectStorage() {
                       return gap.kind == DataGapKind::UnknownAddress;
                     }), "external pointer/reference alias uncertainty is retained");
 }
+void uniqueGlobalStorage() {
+  const auto program = fixture(R"cpp(
+    struct Type { long extent; long rank() const { return extent; } };
+    Type shared;
+    Type array[2];
+    thread_local Type threadShared;
+    long entry(Type local, bool choice) {
+      Type &reference = shared;
+      Type *pointer = &reference;
+      Type *ambiguous = choice ? &shared : &local;
+      return shared.rank() + pointer->rank() + local.rank() +
+             ambiguous->rank() + array[choice].rank() + threadShared.rank();
+    }
+  )cpp", {.fieldSensitive = true});
+  unsigned unique = 0, other = 0;
+  for (auto node : nodes(program, DataNodeKind::Receiver)) {
+    const auto access = program.dataFlow->memoryTargets(node, false);
+    if (access.uniqueStorage) {
+      ++unique;
+      check(access.exact && !access.unknown && access.locations.size() == 1,
+            "unique storage still requires one resolved location");
+    } else
+      ++other;
+  }
+  check(unique == 2 && other >= 4,
+        "global direct/alias accesses are unique; frames, arrays, TLS and unions of targets are not");
+}
 } // namespace
 
 int main() {
+  uniqueGlobalStorage();
   entryObjectStorage();
   fieldIdentity();
   scalarUpdates();
