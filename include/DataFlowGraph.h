@@ -67,6 +67,16 @@ struct DataGap final {
   auto operator<=>(const DataGap &) const = default;
 };
 
+// Targets already represented by the DFG, including partition members.
+// Exact identifies a location edge, not uniqueness across runtime activations.
+// Unknown remains true if any possible target is unresolved, even with an
+// exact edge. No access evidence is also unknown, never an empty target proof.
+struct MemoryTargets final {
+  std::vector<DataNodeId> locations;
+  bool exact = false;
+  bool unknown = true;
+};
+
 // Owned MAY data dependencies, not control dependence or execution semantics.
 // Local nonescaping variables use CFG reaching definitions. Memory partitions
 // conservatively merge overlapping PTA targets and are flow/context
@@ -110,6 +120,7 @@ public:
 
   [[nodiscard]] std::span<const DataEdge> outgoing(DataNodeId id) const;
   [[nodiscard]] std::vector<DataEdge> incoming(DataNodeId id) const;
+  [[nodiscard]] MemoryTargets memoryTargets(DataNodeId event, bool write) const;
 
 private:
   struct BodyRange {

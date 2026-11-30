@@ -258,4 +258,49 @@ std::vector<InterCFGEdge> InterCFG::successors(CFGPosition source) const {
   return edges;
 }
 
+std::set<BodyId> InterCFG::recursiveBodies() const {
+  using Body = wpgkit::BodyId;
+  std::map<Body, std::vector<Body>> forward, reverse;
+  for (const auto &edge : connections()) {
+    forward[edge.source.body].push_back(edge.callee);
+    reverse[edge.callee].push_back(edge.source.body);
+    forward.try_emplace(edge.callee);
+  }
+  std::set<Body> seen, recursive;
+  std::vector<Body> order;
+  for (const auto &[root, edges] : forward) {
+    if (!seen.insert(root).second)
+      continue;
+    std::vector<std::pair<Body, std::size_t>> stack{{root, 0}};
+    while (!stack.empty()) {
+      auto &[body, index] = stack.back();
+      if (index == forward[body].size()) {
+        order.push_back(body);
+        stack.pop_back();
+      } else {
+        const auto next = forward[body][index++];
+        if (seen.insert(next).second)
+          stack.emplace_back(next, 0);
+      }
+    }
+  }
+  seen.clear();
+  while (!order.empty()) {
+    const auto root = order.back();
+    order.pop_back();
+    if (!seen.insert(root).second)
+      continue;
+    std::vector<Body> component{root};
+    for (std::size_t i = 0; i < component.size(); ++i)
+      for (auto next : reverse[component[i]])
+        if (seen.insert(next).second)
+          component.push_back(next);
+    if (component.size() > 1 ||
+        std::find(forward[root].begin(), forward[root].end(), root) !=
+            forward[root].end())
+      recursive.insert(component.begin(), component.end());
+  }
+  return recursive;
+}
+
 } // namespace wpgkit

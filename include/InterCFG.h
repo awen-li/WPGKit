@@ -6,6 +6,7 @@
 #include <memory>
 #include <map>
 #include <span>
+#include <set>
 
 namespace wpgkit {
 struct CapturedCFG;
@@ -96,6 +97,10 @@ public:
   [[nodiscard]] std::span<const CallConnection> connections() const {
     return calls_;
   }
+
+  // Bodies on known call cycles. An absent body is not a proof against
+  // recursion through unresolved targets; callers must retain input gaps.
+  [[nodiscard]] std::set<BodyId> recursiveBodies() const;
 
   [[nodiscard]] std::span<const CallSummary> summaries() const {
     return summaries_;

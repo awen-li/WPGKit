@@ -80,4 +80,43 @@ std::vector<DataEdge> DataFlowGraph::incoming(DataNodeId id) const {
   return result;
 }
 
+MemoryTargets DataFlowGraph::memoryTargets(DataNodeId event, bool write) const {
+  MemoryTargets result;
+  result.unknown = false;
+  std::vector<DataNodeId> exact;
+  const auto inspect = [&](const DataEdge &edge) {
+    if (edge.kind != DataEdgeKind::Memory && edge.kind != DataEdgeKind::Location)
+      return;
+    const auto id = write ? edge.target : edge.source;
+    const auto *target = node(id);
+    if (!target || target->kind != DataNodeKind::Memory) {
+      result.unknown = true;
+    } else if (edge.kind == DataEdgeKind::Location) {
+      exact.push_back(id);
+    } else {
+      result.locations.push_back(id);
+      for (const auto &member : outgoing(id))
+        if (member.kind == DataEdgeKind::Location) {
+          if (node(member.target)->kind == DataNodeKind::Memory)
+            result.locations.push_back(member.target);
+        }
+    }
+  };
+  if (write)
+    for (const auto &edge : outgoing(event))
+      inspect(edge);
+  else
+    for (const auto &edge : incoming(event))
+      inspect(edge);
+  result.exact = !exact.empty();
+  if (result.exact)
+    result.locations = std::move(exact);
+  std::sort(result.locations.begin(), result.locations.end());
+  result.locations.erase(
+      std::unique(result.locations.begin(), result.locations.end()),
+      result.locations.end());
+  result.unknown |= result.locations.empty();
+  return result;
+}
+
 } // namespace wpgkit

@@ -19,6 +19,13 @@ it does not substitute a discarded conflicting body.
 and command-line tool. It constructs call graphs with incremental points-to
 analysis, owned CFGs, an interprocedural CFG, and a data-flow graph.
 
+Clients can query `DataFlowGraph::memoryTargets(event, write)` for existing
+memory partitions or exact locations, including explicit unknown targets.
+An exact abstract location does not establish a unique concrete allocation.
+`InterCFG::recursiveBodies()` identifies bodies on known call cycles; missing
+call targets still require conservative treatment. Both queries reuse the
+owned graphs and do not invoke or restart points-to analysis.
+
 ## Build all deliverables
 
 Requirements: CMake 3.24+, a C++20 compiler, and matching **LLVM/Clang 18.1.3**
