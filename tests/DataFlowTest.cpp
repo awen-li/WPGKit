@@ -509,9 +509,47 @@ void methodReceivers() {
           "receiver reaches this-use and method result after AST release");
   }
 }
+
+void entryObjectStorage() {
+  const auto program = fixture(R"cpp(
+    struct Base { long extent; long rank() const { return extent; } };
+    struct Type : Base { long (*infer)(); };
+    long entry(Type type) {
+      const auto &reference = type;
+      const auto *pointer = &reference;
+      return pointer->rank() + type.infer();
+    }
+  )cpp", {.fieldSensitive = true});
+  const auto &graph = *program.dataFlow;
+  const auto input = nodes(program, DataNodeKind::Parameter).at(0);
+  const auto storage = graph.memoryTargets(input, true);
+  check(storage.exact && !storage.unknown && storage.locations.size() == 1,
+        "by-value root record retains its addressable storage");
+  bool receiver = false, unknownCallback = false;
+  for (auto node : nodes(program, DataNodeKind::Receiver)) {
+    const auto access = graph.memoryTargets(node, false);
+    receiver |= access.exact && !access.unknown &&
+                access.locations == storage.locations;
+  }
+  for (const auto &call : program.calls)
+    unknownCallback |= call.unresolved;
+  check(receiver, "reference and inherited pointer receiver reuse root storage");
+  check(unknownCallback, "known input storage does not invent its callback contents");
+  const auto external = fixture(R"cpp(
+    struct Type { long extent; };
+    long entry(Type *pointer, Type &reference) {
+      return pointer->extent + reference.extent;
+    }
+  )cpp", {.fieldSensitive = true});
+  check(std::any_of(external.dataFlow->gaps().begin(),
+                    external.dataFlow->gaps().end(), [](const auto &gap) {
+                      return gap.kind == DataGapKind::UnknownAddress;
+                    }), "external pointer/reference alias uncertainty is retained");
+}
 } // namespace
 
 int main() {
+  entryObjectStorage();
   fieldIdentity();
   scalarUpdates();
   singleArgumentUpdate();

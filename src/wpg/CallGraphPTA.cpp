@@ -1080,6 +1080,10 @@ Andersen::Node Engine::extractValue(const clang::Expr *expr,
       case clang::CK_NoOp:
       case clang::CK_NullToPointer:
       case clang::CK_BitCast:
+      // Base subobjects share their enclosing object's identity in this
+      // analysis; fields are projected separately by declaration identity.
+      case clang::CK_DerivedToBase:
+      case clang::CK_UncheckedDerivedToBase:
         expr = cast->getSubExpr();
         break;
       case clang::CK_ArrayToPointerDecay:
@@ -2634,7 +2638,14 @@ llvm::Error Engine::beginRun(const std::vector<std::string> &roots,
       if (reached_.insert(root).second)
         enqueueFunction(root);
       for (const auto &param : function.params)
-        if (param.kind != ParamKind::Other)
+        if (param.kind == ParamKind::Record) {
+          // A by-value entry parameter owns storage even when its contents
+          // are unknown. Keep that address usable by local aliases; havoc
+          // retains uncertainty for pointer-bearing fields and their loads.
+          const auto object = pta_.addNode();
+          pta_.address(param.node, object);
+          pta_.havoc(param.node);
+        } else if (param.kind != ParamKind::Other)
           pta_.markUnknown(param.node);
     }
   }

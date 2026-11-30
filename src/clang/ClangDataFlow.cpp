@@ -324,6 +324,10 @@ void ClangDataFlow::callReceiver(const clang::Expr *expression,
   call.receiverValue = facts_.addNode({facts_.nodes[call.result].position,
                                        DataNodeKind::Receiver, NoDataIndex});
   valueEdge(object, call.receiverValue);
+  // The receiver value denotes an object access as well as a dependency on
+  // the address expression. Downstream domains reuse these PTA locations.
+  if (call.receiver != NoDataIndex)
+    facts_.memory.push_back({call.receiverValue, call.receiver, true, false});
 }
 
 void ClangDataFlow::destructor(CallSiteId site, CFGPosition position,
