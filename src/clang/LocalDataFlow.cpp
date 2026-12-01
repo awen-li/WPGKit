@@ -221,6 +221,17 @@ private:
           callee->getParamDecl(0)->getType()->isIntegerType())
         return sequenced(call);
     }
+    if (context_.getLangOpts().CPlusPlus17) {
+      if (const auto *array =
+              llvm::dyn_cast_or_null<clang::ArraySubscriptExpr>(parent);
+          array && array->getIdx() == stmt)
+        return sequenced(array);
+      if (const auto *assignment =
+              llvm::dyn_cast_or_null<clang::BinaryOperator>(parent);
+          assignment && assignment->isAssignmentOp() &&
+          assignment->getRHS() == stmt)
+        return sequenced(assignment);
+    }
     // In operator notation C++17 preserves the built-in sequencing rules:
     // the subscript receiver precedes its index, and assignment's RHS precedes
     // its LHS. The candidate audit still rejects escaped scalar lvalues.
@@ -402,6 +413,13 @@ private:
       return std::tie(a.position.block, a.position.offset, a.definition) <
              std::tie(b.position.block, b.position.offset, b.definition);
     });
+    // Several writes at one retained CFG position have no owned subexpression
+    // order. Use the existing conservative fallback, not AST visitation order.
+    for (std::size_t i = 1; i < events_.size(); ++i)
+      if (events_[i].definition && events_[i - 1].definition &&
+          events_[i].position.block == events_[i - 1].position.block &&
+          events_[i].position.offset == events_[i - 1].position.offset)
+        return false;
     return mapped;
   }
 

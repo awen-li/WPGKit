@@ -220,6 +220,33 @@ void subscriptUpdate() {
       !path(*program.dataFlow, inputs.at(0), output) &&
           path(*program.dataFlow, inputs.at(1), output),
       "C++17 subscript and assignment sequencing retain local overwrite through temporaries");
+  const auto builtin = fixture(R"cpp(
+    int entry(int before, int after) {
+      int values[] = {3, 7};
+      unsigned index = before;
+      int result = 0;
+      result = values[index++];
+      index = after;
+      return index;
+    }
+  )cpp");
+  const auto plainInputs = nodes(builtin, DataNodeKind::Parameter);
+  const auto plainOutput = nodes(builtin, DataNodeKind::Return).at(0);
+  check(!path(*builtin.dataFlow, plainInputs.at(0), plainOutput) &&
+            path(*builtin.dataFlow, plainInputs.at(1), plainOutput),
+        "built-in subscript and assignment obey the same sequencing contract");
+
+  const auto nested = fixture(R"cpp(
+    int entry(unsigned index, int replacement) {
+      int values[] = {replacement, replacement};
+      index = values[index++];
+      return index;
+    }
+  )cpp");
+  const auto nestedInputs = nodes(nested, DataNodeKind::Parameter);
+  check(path(*nested.dataFlow, nestedInputs.at(1),
+             nodes(nested, DataNodeKind::Return).at(0)),
+        "multiple writes at one CFG position cannot drop the later replacement");
 }
 
 void fieldIdentity() {
