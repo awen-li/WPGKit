@@ -201,6 +201,27 @@ void singleArgumentUpdate() {
         "member-call argument update does not prevent local overwrite");
 }
 
+void subscriptUpdate() {
+  const auto program = fixture(R"cpp(
+    struct Value { unsigned value; };
+    struct Reader { Value operator[](unsigned i) const { return {i}; } };
+    int entry(int before, int after) {
+      Reader values;
+      unsigned index = before;
+      Value result;
+      result = values[index++];
+      index = after;
+      return index;
+    }
+  )cpp");
+  const auto inputs = nodes(program, DataNodeKind::Parameter);
+  const auto output = nodes(program, DataNodeKind::Return).at(0);
+  check(
+      !path(*program.dataFlow, inputs.at(0), output) &&
+          path(*program.dataFlow, inputs.at(1), output),
+      "C++17 subscript and assignment sequencing retain local overwrite through temporaries");
+}
+
 void fieldIdentity() {
   const auto program = fixture(R"cpp(
     struct Pair { int first, second; };
@@ -582,6 +603,7 @@ int main() {
   fieldIdentity();
   scalarUpdates();
   singleArgumentUpdate();
+  subscriptUpdate();
   localFlow();
   memoryFlow();
   calls();

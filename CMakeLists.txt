@@ -35,10 +35,11 @@ add_library(wpgkit_objects OBJECT
   src/wpg/DataFlowGraph.cpp
   src/wpg/InterCFG.cpp
   src/wpg/LinkMapInventory.cpp
-  src/wpg/LocalDataFlow.cpp
+  src/clang/LocalDataFlow.cpp
   src/wpg/ProgramInputs.cpp
   src/clang/ClangCFGLifter.cpp
   src/clang/ClangDataFlow.cpp
+  src/clang/ClangStorage.cpp
   src/clang/RootSelection.cpp
   src/external/ExternalEffects.cpp
   src/external/ExternalModules.cpp)

@@ -202,8 +202,10 @@ private:
 
   bool sequenced(const clang::Stmt *stmt) const {
     const auto *parent = parents_.getParent(stmt);
-    while (llvm::isa_and_nonnull<clang::ParenExpr, clang::ImplicitCastExpr,
-                                 clang::ExprWithCleanups>(parent)) {
+    while (llvm::isa_and_nonnull<
+           clang::ParenExpr, clang::ImplicitCastExpr, clang::ExprWithCleanups,
+           clang::MaterializeTemporaryExpr, clang::CXXBindTemporaryExpr>(
+        parent)) {
       stmt = parent;
       parent = parents_.getParent(parent);
     }
@@ -217,6 +219,21 @@ private:
       const auto *callee = call->getDirectCallee();
       if (callee && !callee->isVariadic() && callee->getNumParams() == 1 &&
           callee->getParamDecl(0)->getType()->isIntegerType())
+        return sequenced(call);
+    }
+    // In operator notation C++17 preserves the built-in sequencing rules:
+    // the subscript receiver precedes its index, and assignment's RHS precedes
+    // its LHS. The candidate audit still rejects escaped scalar lvalues.
+    if (const auto *call =
+            llvm::dyn_cast_or_null<clang::CXXOperatorCallExpr>(parent);
+        call && context_.getLangOpts().CPlusPlus17 && call->getNumArgs() == 2 &&
+        call->getArg(1) == stmt) {
+      const auto *method =
+          llvm::dyn_cast_or_null<clang::CXXMethodDecl>(call->getDirectCallee());
+      if (call->getOperator() == clang::OO_Equal ||
+          (call->getOperator() == clang::OO_Subscript && method &&
+           method->getNumParams() == 1 &&
+           method->getParamDecl(0)->getType()->isIntegerType()))
         return sequenced(call);
     }
     if (llvm::isa_and_nonnull<clang::CompoundStmt, clang::DeclStmt,

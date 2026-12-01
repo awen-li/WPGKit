@@ -51,9 +51,36 @@ public:
   [[nodiscard]] std::uint32_t receiverNode() const {
     return facts_.receiver;
   }
+
   [[nodiscard]] std::uint32_t fieldNode(const clang::Expr *initializer) const;
 
+  // Transient projections of existing extraction facts. Expressions are
+  // borrowed only during the observer callback; retain numeric nodes only.
+  struct StorageAccess final {
+    std::vector<std::uint32_t> fields;
+    const clang::Expr *selector = nullptr;
+    const clang::Expr *record = nullptr;
+    std::uint32_t field = NoDataIndex;
+    bool local = false; // Current-frame candidate; not global uniqueness.
+  };
+
+  struct Initialization final {
+    const clang::Expr *value;
+    std::uint32_t field, referent = NoDataIndex;
+    bool reference = false;
+  };
+
+  [[nodiscard]] StorageAccess storageAccess(const clang::Expr *) const;
+  // Ordered existing events for an initialized local record. A client must
+  // account for recursive frames before treating its cells as unique.
+  [[nodiscard]] std::vector<std::uint32_t>
+  borrowedRecord(const clang::Expr *) const;
+  [[nodiscard]] std::optional<std::vector<Initialization>>
+  initializations(const clang::Expr *) const;
+  [[nodiscard]] std::vector<std::uint32_t> capturedReads() const;
+
 private:
+  std::vector<std::uint32_t> objectFields(const clang::Expr *) const;
   std::uint32_t node(const clang::Stmt *statement);
   void memory(const clang::Expr *expression, std::uint32_t event, bool write);
   void read(const clang::DeclRefExpr *expression, std::uint32_t event);
