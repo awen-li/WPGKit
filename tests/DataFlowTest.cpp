@@ -640,6 +640,20 @@ void constructorReceivers() {
             "constructor storage is not its void return value");
     }
   check(connected, "constructor receiver reuses ordinary actual/formal binding");
+  const auto chain = fixture(
+      "struct Base { int extent; Base(int n):extent(n){} };"
+      "struct Layout : Base { Layout(int n):Base(n){} Layout():Layout(4){} };"
+      "int entry() { Layout x; return x.extent; }");
+  bool wroteField = false;
+  for (const auto node : nodes(chain, DataNodeKind::Definition, "Base::Base")) {
+    const auto access = chain.dataFlow->memoryTargets(node, true);
+    if (!access.locations.empty()) {
+      wroteField = true;
+      check(!access.unknown && access.locations.size() == 1,
+            "base initializer writes the constructed object's field");
+    }
+  }
+  check(wroteField, "delegating and base constructors receive object storage");
 }
 
 int main() {

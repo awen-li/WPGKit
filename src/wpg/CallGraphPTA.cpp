@@ -2264,6 +2264,14 @@ void Engine::extractBody(const clang::FunctionDecl &definition,
                  field->getType()->getPointeeType()->isPointerType())
           pta_.store(address, addressOf(initializer->getInit(), function));
       }
+      if (initializer->isBaseInitializer() || initializer->isDelegatingInitializer())
+        if (const auto *call = llvm::dyn_cast<clang::CXXConstructExpr>(
+                initializer->getInit()->IgnoreImplicit())) {
+          std::vector<const clang::Expr *> args(call->arg_begin(), call->arg_end());
+          const auto index = site(call, call->getConstructor(), std::move(args), function);
+          // Base subobjects use the enclosing identity, as do base casts.
+          constructionReceiver(index, receiverNode(function));
+        }
       Body(*this, function).TraverseStmt(initializer->getInit());
     }
   }
