@@ -624,7 +624,26 @@ void uniqueGlobalStorage() {
 }
 } // namespace
 
+void constructorReceivers() {
+  const auto program = fixture(
+      "struct Layout { int extent; Layout(int n):extent(n){} };"
+      "int entry(int n) { Layout x(n); return x.extent; }");
+  const auto receivers = nodes(program, DataNodeKind::Receiver, "Layout::Layout");
+  check(receivers.size() == 1, "constructor has one distinct receiver formal");
+  if (receivers.empty()) return;
+  bool connected = false;
+  for (const auto &edge : program.dataFlow->incoming(receivers.front()))
+    if (edge.kind == DataEdgeKind::ActualFormal) {
+      const auto *actual = program.dataFlow->node(edge.source);
+      connected |= actual && actual->kind == DataNodeKind::Receiver;
+      check(actual && actual->kind != DataNodeKind::CallResult,
+            "constructor storage is not its void return value");
+    }
+  check(connected, "constructor receiver reuses ordinary actual/formal binding");
+}
+
 int main() {
+  constructorReceivers();
   uniqueGlobalStorage();
   entryObjectStorage();
   fieldIdentity();

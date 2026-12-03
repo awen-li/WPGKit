@@ -314,11 +314,10 @@ private:
   }
 
   void inventory() {
-    // Constructor object storage is not a value argument yet. Keep that
-    // binding unsupported instead of conflating it with the call result.
+    // Constructors receive object storage through the same explicit receiver
+    // edge as methods, independently of their void call result.
     const auto *method = llvm::dyn_cast<clang::CXXMethodDecl>(&function_);
-    if (data_ && method && !method->isStatic() &&
-        !llvm::isa<clang::CXXConstructorDecl>(method))
+    if (data_ && method && !method->isStatic())
       data_->receiver =
           *addData(entryPosition(), DataNodeKind::Receiver, NoDataIndex);
     for (auto *param : function_.parameters()) {

@@ -301,11 +301,21 @@ void ClangDataFlow::call(const clang::Expr *expression, CallSiteId site,
 
 void ClangDataFlow::constructionReceiver(CallSiteId site,
                                          std::uint32_t receiver) {
-  facts_.calls.at(calls_.at(site)).receiver = receiver;
+  auto &call = facts_.calls.at(calls_.at(site));
+  call.receiver = receiver;
+  if (call.receiverValue != NoDataIndex)
+    facts_.memory.push_back({call.receiverValue, receiver, true, false});
 }
 
 void ClangDataFlow::callReceiver(const clang::Expr *expression,
                                  DataCall &call) {
+  if (llvm::isa<clang::CXXConstructExpr>(expression)) {
+    call.receiverValue = facts_.addNode({facts_.nodes[call.result].position,
+                                         DataNodeKind::Receiver, NoDataIndex});
+    if (call.receiver != NoDataIndex)
+      facts_.memory.push_back({call.receiverValue, call.receiver, true, false});
+    return;
+  }
   const clang::Expr *object = nullptr;
   if (const auto *member = llvm::dyn_cast<clang::CXXMemberCallExpr>(expression))
     object = member->getImplicitObjectArgument();
