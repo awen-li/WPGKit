@@ -654,6 +654,15 @@ void constructorReceivers() {
     }
   }
   check(wroteField, "delegating and base constructors receive object storage");
+  const auto returned = fixture(
+      "struct Layout { int extent; Layout(int n):extent(n){} };"
+      "Layout entry(int n) { return Layout(n); }");
+  bool returnedField = false;
+  for (const auto node : nodes(returned, DataNodeKind::Definition, "Layout::Layout")) {
+    const auto access = returned.dataFlow->memoryTargets(node, true);
+    returnedField |= !access.unknown && access.locations.size() == 1;
+  }
+  check(returnedField, "directly returned construction has receiver storage");
 }
 
 int main() {

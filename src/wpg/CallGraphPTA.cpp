@@ -2094,6 +2094,12 @@ bool Engine::Body::VisitUnaryOperator(clang::UnaryOperator *expr) {
 
 bool Engine::Body::VisitReturnStmt(clang::ReturnStmt *stmt) {
   const auto type = engine_.activeDefinition_->getReturnType();
+  // A prvalue constructed directly into the return object still has storage.
+  if (const auto *result = stmt->getRetValue(); result &&
+      result->getType()->isRecordType() && !result->isGLValue())
+    if (const auto *constructed = llvm::dyn_cast<clang::CXXConstructExpr>(
+            result->IgnoreImplicit()->IgnoreCasts()->IgnoreImplicit()))
+      (void)engine_.temporaryRecord(constructed, function_);
   if (const auto *result = stmt->getRetValue();
       result &&
       (result->getType()->isPointerType() || type->isReferenceType())) {
