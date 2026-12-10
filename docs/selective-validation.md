@@ -177,3 +177,18 @@ Run `ConstructionMutations.py SOURCE WORK LLVM_CMAKE_DIR CLANG CLANGXX` and
 Next is explicit GuardRT integration (M8-S1), followed by purpose-directed scope and
 runtime expansion. WPGKit does not discover runtime interference or prove security
 properties. F2, V8 acceptance and the separate state-budget investigation remain open.
+
+## GuardRT integration follow-up
+
+The optional configured-source inventory filter is a small generic API extension
+above 7caeb00. It preserves explicit source subsets inside larger compilation
+databases. Final Debug, Release and compatible ASan/UBSan pass 41/41; all 12
+construction tests pass strict sanitizers. Controlled graph comparisons rise to
+14; all 14 injected faults are detected. The missing-selection mutant initially
+survived because the all-missing control also triggered the empty-inventory guard.
+The strengthened mixed valid/missing source oracle now detects it. No production
+fix beyond the originally implemented rejection was required. Existing sanitizer
+qualifications and graph-algorithm boundaries remain unchanged. Raw evidence is
+in GuardRT/.work-tem/m8-s1/upstream-final-* and upstream-mutations. Same-agent
+review checked selection before parsing, duplicate/missing command rejection,
+inventory identity/invalidation and immutable snapshot ownership.

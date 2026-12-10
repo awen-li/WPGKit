@@ -580,6 +580,32 @@ void symbolRequests(Fixture &f) {
   }
 }
 
+void selection(Fixture &f) {
+  auto source = f.unit("a.c", "void entry(void) {}\n");
+  f.unit("invalid.c", "this source must never be parsed!\n");
+  f.database();
+  Profiler profile;
+  auto inventory = take(SourceInventory::scan(f.directory.string(), "selected",
+                                              &profile, {source}));
+  check(parses(profile) == 1 && inventory.commands().size() == 1,
+        "configured subset avoids even inventory parsing of irrelevant source");
+  auto result =
+      take(ProgramConstruction::analyze(inventory, {.roots = {"entry"}}));
+  check(result.coverage.loadedSources == std::vector<std::string>{source},
+        "whole mode means all configured sources, not all database entries");
+  fails(
+      SourceInventory::scan(f.directory.string(), "bad", nullptr, {source, "absent.c"}),
+      "no compilation command");
+  auto direct = take(SourceInventory::fromDatabase(f.directory.string(),
+                                                   "selected", {}, {source}));
+  auto whole = take(ProgramConstruction::analyze(direct, {.roots = {"entry"}}));
+  equivalent(*result.graph, *whole.graph);
+  f.sources.push_back(source);
+  f.database();
+  fails(SourceInventory::scan(f.directory.string(), "bad", nullptr, {source}),
+        "ambiguous compilation command");
+}
+
 void printProfile(const char *mode, const Profiler &p, std::size_t irrelevant,
                   std::size_t loaded = 0) {
   for (const auto &s : p.statistics())
@@ -626,7 +652,9 @@ int main(int argc, char **argv) {
     return 2;
   Fixture fixture(fs::absolute(argv[1]), argv[2]);
   const std::string test = argv[3];
-  if (test == "chain")
+  if (test == "selection")
+    selection(fixture);
+  else if (test == "chain")
     chain(fixture);
   else if (test == "callback")
     callback(fixture);

@@ -1381,5 +1381,77 @@
       "test": "construction_symbol_requests",
       "mutation": "trust_whole_symbol_index"
     }
-  ]
+  ],
+  "integration_followup": {
+    "baseline": "7caeb008c75245793adf071e19f476ef68f8cffe",
+    "scope": "Optional configured source universe required by GuardRT integration",
+    "tests": {
+      "debug": 41,
+      "release": 41,
+      "compatible_asan_ubsan": 41,
+      "strict_construction": 12
+    },
+    "normalized_graph_comparisons": 14,
+    "faults": [
+      {
+        "fault": "ignore_source_selection",
+        "status": "detected"
+      },
+      {
+        "fault": "ignore_missing_selected_source",
+        "status": "detected"
+      },
+      {
+        "fault": "index_uninstantiated_templates",
+        "status": "detected"
+      },
+      {
+        "fault": "eager_loading",
+        "status": "detected"
+      },
+      {
+        "fault": "no_transitive_import",
+        "status": "detected"
+      },
+      {
+        "fault": "first_candidate_only",
+        "status": "detected"
+      },
+      {
+        "fault": "omit_global_units",
+        "status": "detected"
+      },
+      {
+        "fault": "erase_gaps",
+        "status": "detected"
+      },
+      {
+        "fault": "omit_scope_boundary",
+        "status": "detected"
+      },
+      {
+        "fault": "accept_stale_inventory",
+        "status": "detected"
+      },
+      {
+        "fault": "ignore_unknown_indirect",
+        "status": "detected"
+      },
+      {
+        "fault": "reuse_snapshot_identity",
+        "status": "detected"
+      },
+      {
+        "fault": "trust_partial_index",
+        "status": "detected"
+      },
+      {
+        "fault": "trust_whole_symbol_index",
+        "status": "detected"
+      }
+    ],
+    "review": "same-agent implementation and independent expected-oracle review",
+    "artifacts": "GuardRT/.work-tem/m8-s1/upstream-final-* and upstream-mutations",
+    "qualification": "Existing LLVM arena-poison compatibility exception unchanged; no graph algorithm changes"
+  }
 }

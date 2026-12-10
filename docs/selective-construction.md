@@ -119,3 +119,15 @@ provisional until finalization. This extension reuses those contracts. The curre
 result does not expose precise unresolved-global/writer discovery, hence the
 explicit coarse global policy. Targets newly exposed only during finalization
 remain unresolved; any further request starts a new session.
+
+## Configured source universe (GuardRT integration follow-up)
+
+`SourceInventory::scan` and `fromDatabase` accept an optional source list. Empty
+means the entire compilation database; otherwise only those commands enter the
+inventory. Paths are relative to the database directory. Missing or ambiguous
+selected commands fail. Selection precedes parsing, including inventory scanning;
+this preserves clients that configure a subset of a larger compilation database.
+Request seeds remain distinct: they choose initial units within that universe.
+Whole mode imports the configured universe, not necessarily every database entry.
+No graph algorithm changes. The selection test includes an invalid excluded source,
+a missing source, a duplicated selected command, and legacy/scan graph equivalence.

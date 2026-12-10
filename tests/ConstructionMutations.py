@@ -51,7 +51,7 @@ compile_cmd = ['cmake', '--build', str(build), '--target', 'wpgkit_construction_
 if run(compile_cmd, 'baseline-build.log'):
     raise SystemExit('baseline build failed')
 tester = build / 'tests/wpgkit_construction_test'
-for case in ['chain', 'callback', 'boundaries', 'conflicts', 'overloads', 'inventory', 'modeled_body', 'symbol_requests']:
+for case in ['chain', 'callback', 'boundaries', 'conflicts', 'overloads', 'inventory', 'modeled_body', 'symbol_requests', 'selection']:
     if run([str(tester), str(work / ('baseline-'+case)), clang, case], 'baseline-'+case+'.log'):
         raise SystemExit('baseline oracle failed')
 manifest['baseline_passed'] = True
@@ -59,6 +59,9 @@ manifest['baseline_passed'] = True
 construction = 'src/wpg/ProgramConstruction.cpp'
 inventory = 'src/wpg/SourceInventory.cpp'
 faults = [
+    ('ignore_source_selection', inventory, 'if (!requested.empty() && !requested.contains(command.Filename))', 'if (false)', 'selection'),
+    ('ignore_missing_selected_source', inventory, 'if (!requested.empty() && sources != requested)', 'if (false)', 'selection'),
+
     ('index_uninstantiated_templates', inventory,
      '!decl->getDescribedVarTemplate() &&\n        !llvm::isa<clang::VarTemplatePartialSpecializationDecl>(decl) &&\n        !decl->getType()->isDependentType() &&', '', 'inventory'),
     ('eager_loading', construction, 'if (request_.mode == ConstructionMode::WholeProgram)\n      for', 'if (true)\n      for', 'chain'),

@@ -93,7 +93,8 @@ SourceInventory::SourceInventory(std::shared_ptr<const Data> data)
 llvm::Expected<SourceInventory>
 SourceInventory::fromDatabase(const std::string &directory,
                               std::string provenance,
-                              std::vector<SourceDefinition> definitions) {
+                              std::vector<SourceDefinition> definitions,
+                              const std::vector<std::string> &selected) {
   if (provenance.empty())
     return llvm::createStringError(llvm::inconvertibleErrorCode(),
                                    "inventory provenance is required");
@@ -108,16 +109,25 @@ SourceInventory::fromDatabase(const std::string &directory,
   if (!fingerprint)
     return fingerprint.takeError();
   data->inputs.emplace(databasePath, *fingerprint);
+  std::set<std::string> requested;
+  for (const auto &source : selected)
+    requested.insert(input::resolved(base, source));
   std::set<std::string> sources;
   for (auto command : (*database)->getAllCompileCommands()) {
     command.Directory = input::resolved(base, command.Directory);
     command.Filename = input::resolved(command.Directory, command.Filename);
+    if (!requested.empty() && !requested.contains(command.Filename))
+      continue;
     if (!sources.insert(command.Filename).second)
       return llvm::createStringError(llvm::inconvertibleErrorCode(),
                                      "ambiguous compilation command: %s",
                                      command.Filename.c_str());
     data->commands.push_back(std::move(command));
   }
+  if (!requested.empty() && sources != requested)
+    return llvm::createStringError(
+        llvm::inconvertibleErrorCode(),
+        "selected source has no compilation command");
   if (sources.empty())
     return llvm::createStringError(llvm::inconvertibleErrorCode(),
                                    "inventory has no compilation commands");
@@ -135,9 +145,10 @@ SourceInventory::fromDatabase(const std::string &directory,
 
 llvm::Expected<SourceInventory>
 SourceInventory::scan(const std::string &directory, std::string provenance,
-                      Profiler *profiler) {
+                      Profiler *profiler,
+                      const std::vector<std::string> &sources) {
   Profiler::Scope phase(profiler, "inventory_scan");
-  auto base = fromDatabase(directory, std::move(provenance));
+  auto base = fromDatabase(directory, std::move(provenance), {}, sources);
   if (!base)
     return base.takeError();
   auto data = std::make_shared<Data>(*base->data_);

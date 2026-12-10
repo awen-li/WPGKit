@@ -19,18 +19,22 @@ struct SourceDefinition {
 // Immutable, reusable build inventory. No ASTs or graph facts are retained.
 class SourceInventory final {
 public:
+  // Optional sources restrict the configured universe (relative to directory).
+  // Empty selects all commands. Missing/ambiguous selected commands are errors.
   // Imported metadata is explicitly unverified and may be incomplete. Empty
   // definitions still permit whole loading and explicit source selection.
   // Explicit symbol requests rely on this metadata even in whole mode, and
   // therefore retain an unverified-index gap until a scanned index is used.
   static llvm::Expected<SourceInventory>
   fromDatabase(const std::string &directory, std::string provenance,
-               std::vector<SourceDefinition> definitions = {});
+               std::vector<SourceDefinition> definitions = {},
+               const std::vector<std::string> &sources = {});
   // One-time parsing cost, separately profiled as inventory_scan. Captures
   // concrete definitions visible under these commands, not all possible builds.
-  static llvm::Expected<SourceInventory> scan(const std::string &directory,
-                                              std::string provenance,
-                                              Profiler *profiler = nullptr);
+  static llvm::Expected<SourceInventory>
+  scan(const std::string &directory, std::string provenance,
+       Profiler *profiler = nullptr,
+       const std::vector<std::string> &sources = {});
 
   const std::vector<clang::tooling::CompileCommand> &commands() const;
   const std::vector<SourceDefinition> &definitions() const;

@@ -68,7 +68,7 @@ set_tests_properties(wpgkit.files wpgkit.empty_external_models_inputs
 
 add_executable(wpgkit_construction_test ProgramConstructionTest.cpp)
 target_link_libraries(wpgkit_construction_test PRIVATE WPGKit::Analysis)
-foreach(case chain callback boundaries conflicts overloads inventory modeled_body symbol_requests)
+foreach(case chain callback boundaries conflicts overloads inventory modeled_body symbol_requests selection)
   add_test(NAME wpgkit.construction_${case}
     COMMAND wpgkit_construction_test "${CMAKE_CURRENT_BINARY_DIR}/construction-${case}"
       "${LLVM_TOOLS_BINARY_DIR}/clang" ${case})
