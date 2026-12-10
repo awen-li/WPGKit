@@ -286,6 +286,26 @@ void Andersen::addConstraint(Kind kind, Node destination, Node source) {
   enqueue(index);
 }
 
+void Andersen::deliverHavoc(Node source) {
+  const auto count = nodes_.at(source).targetCount;
+  if (!count)
+    return;
+  auto &delivered = havocDeliveries_[source];
+  if (delivered.targetCount == count)
+    return; // Targets only grow during this solver's lifetime.
+  llvm::SparseBitVector<> fresh;
+  fresh.intersectWithComplement(nodes_.at(source).targets, delivered.targets);
+  for (const auto index : fresh) {
+    const auto object = objects_[index];
+    markUnknown(object);
+    havoc(object);
+  }
+  // Commit only the captured difference after both updates finish. Any later
+  // source growth remains queued and is not covered by this captured count.
+  delivered.targets |= fresh;
+  delivered.targetCount = count;
+}
+
 void Andersen::process(std::size_t index) {
   ++processedConstraints_;
   const auto constraint = constraints_[index];
@@ -317,10 +337,7 @@ void Andersen::process(std::size_t index) {
       markUnknown(constraint.destination);
     break;
   case Kind::Havoc:
-    for (const auto object : pointsTo(constraint.source)) {
-      markUnknown(object);
-      havoc(object);
-    }
+    deliverHavoc(constraint.source);
     if (nodes_.at(constraint.source).unknown)
       unknownStore_ = true;
     break;

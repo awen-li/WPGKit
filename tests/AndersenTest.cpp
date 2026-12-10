@@ -425,7 +425,45 @@ static bool collapsedFields() {
   return pta.solve() && pta.isUnknown(read) && !pta.isUnknown(otherRead);
 }
 
+bool havocDeliveryLifetime() {
+  Andersen arena;
+  const auto pointer = arena.addNode();
+  const auto incoming = arena.addNode();
+  const auto block = arena.addNode();
+  arena.address(pointer, pointer); // Delivery changes the source's own flags.
+  arena.address(incoming, block);
+  arena.havoc(pointer);
+  arena.copy(pointer, incoming); // Growth runs after the first delivery.
+  arena.solve(1);
+  if (!arena.solve() || !arena.isUnknown(block) || !arena.hasUnknownStore())
+    return false;
+
+  // Replacing the complete solver reuses numeric IDs, not delivered effects.
+  arena = Andersen{};
+  const auto freshPointer = arena.addNode();
+  const auto freshBlock = arena.addNode();
+  arena.address(freshPointer, freshBlock);
+  arena.havoc(freshPointer);
+  if (!arena.solve() || !arena.isUnknown(freshBlock))
+    return false;
+  arena.markUnknown(freshPointer); // No target growth: still observe the flag.
+  if (!arena.solve() || !arena.hasUnknownStore())
+    return false;
+
+  Andersen empty;
+  const auto external = empty.addNode();
+  empty.havoc(external);
+  if (!empty.solve() || empty.hasUnknownStore())
+    return false;
+  empty.markUnknown(external);
+  return empty.solve() && empty.hasUnknownStore();
+}
+
 int main() {
+  if (!havocDeliveryLifetime()) {
+    std::cerr << "FAIL: Havoc delivery loses queued growth, flags or node lifetime\n";
+    return 1;
+  }
   if (!collapsedFields()) {
     std::cerr << "FAIL: default field collapse, object separation or effects\n";
     return 1;

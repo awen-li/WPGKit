@@ -207,6 +207,7 @@ private:
   void enqueueUsers(Node node);
   void addConstraint(Kind kind, Node destination, Node source);
   void process(std::size_t constraint);
+  void deliverHavoc(Node source);
   void projectTargets(Node destination, Node source);
   std::optional<Node> subobject(Node base, Node field);
   std::map<Node, Node> projectionFields_;
@@ -217,6 +218,14 @@ private:
   std::vector<Node>
       objects_; // Only nodes used as address targets need a bit index.
   std::vector<Constraint> constraints_;
+
+  struct HavocDelivery {
+    llvm::SparseBitVector<> targets;
+    unsigned targetCount = 0;
+  };
+  // Only populated Havoc sources need delivery state. Node identities and
+  // target sets persist across imports; this owned state follows their lifetime.
+  std::map<Node, HavocDelivery> havocDeliveries_;
 
   struct Subscription {
     std::size_t constraint;
