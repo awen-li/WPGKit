@@ -1,0 +1,1385 @@
+{
+  "baseline": "790460843fc2dbe0be856c14fc1c194d6e9a243e",
+  "branch": "selective-construction",
+  "checkpoint": "reviewed implementation commit containing this report",
+  "scope": "WPGKit selective construction; GuardRT integration deferred",
+  "review": "same-agent implementation and test-oracle review",
+  "tests": {
+    "debug": {
+      "passed": 40,
+      "total": 40
+    },
+    "release": {
+      "passed": 40,
+      "total": 40
+    },
+    "asan_ubsan_compatible": {
+      "passed": 40,
+      "total": 40,
+      "ASAN_OPTIONS": "detect_leaks=1:halt_on_error=1:allow_user_poisoning=0",
+      "UBSAN_OPTIONS": "halt_on_error=1:print_stacktrace=1"
+    },
+    "strict_asan_ubsan_new_construction": {
+      "passed": 11,
+      "total": 11
+    },
+    "inherited_default_asan_failure": "function_object_model: LLVM AST arena use-after-poison reproduced on unmodified baseline and isolated Clang-only allocator boundary",
+    "controlled_normalized_graph_comparisons_per_suite": 13,
+    "installed_clients": [
+      "static",
+      "shared",
+      "analysis"
+    ],
+    "mutations": [
+      {
+        "fault": "index_uninstantiated_templates",
+        "status": "detected"
+      },
+      {
+        "fault": "eager_loading",
+        "status": "detected"
+      },
+      {
+        "fault": "no_transitive_import",
+        "status": "detected"
+      },
+      {
+        "fault": "first_candidate_only",
+        "status": "detected"
+      },
+      {
+        "fault": "omit_global_units",
+        "status": "detected"
+      },
+      {
+        "fault": "erase_gaps",
+        "status": "detected"
+      },
+      {
+        "fault": "omit_scope_boundary",
+        "status": "detected"
+      },
+      {
+        "fault": "accept_stale_inventory",
+        "status": "detected"
+      },
+      {
+        "fault": "ignore_unknown_indirect",
+        "status": "detected"
+      },
+      {
+        "fault": "reuse_snapshot_identity",
+        "status": "detected"
+      },
+      {
+        "fault": "trust_partial_index",
+        "status": "detected"
+      },
+      {
+        "fault": "trust_whole_symbol_index",
+        "status": "detected"
+      }
+    ]
+  },
+  "coverage": {
+    "ProgramConstruction.cpp": {
+      "lines": 143,
+      "covered_lines": 143,
+      "branches": 88,
+      "covered_branches": 88
+    },
+    "SourceInventory.cpp": {
+      "lines": 148,
+      "covered_lines": 140,
+      "branches": 78,
+      "covered_branches": 70
+    },
+    "target_functions": 21,
+    "executed_target_functions": 21,
+    "unexercised": "Defensive scan abort/invalid-location/I/O and concurrent-edit branches; stable-input contract and boundary failure controls documented",
+    "tool_warning": "llvm-cov reported seven function profile hash mismatches while processing the instrumented binary; all 21 functions in the two target source files have execution data"
+  },
+  "change_accounting": {
+    "GuardRT_production_changes": 0,
+    "existing_WPGKit_production_files_changed": [
+      "src/wpg/ProgramInputs.cpp (helper visibility only)"
+    ],
+    "existing_graph_solver_model_algorithms_changed": 0,
+    "existing_source_and_header_files_audited": 37,
+    "new_production_files_physical_lines": {
+      "include/ProgramConstruction.h": 93,
+      "src/wpg/ProgramInputSupport.h": 21,
+      "src/wpg/SourceInventory.cpp": 205,
+      "src/wpg/ProgramConstruction.cpp": 182
+    },
+    "new_analysis_IR": false,
+    "new_runtime_specific_algorithms": 0
+  },
+  "input_sha256": {
+    "src/wpg/ProgramConstruction.cpp": "1cc09d91e1f6faa16b5d6544156f58687ea0f609945961b37a72f4a4b5cf9fc0",
+    "src/wpg/SourceInventory.cpp": "7a9afe98ac78b42fdbc256c73c8cfac9254e6d3f4bdc1c8f4efc1c3430af14e4",
+    "include/ProgramConstruction.h": "128064167d8ff2b4dc118b7f8dd1b2af27b42c5e0db99ab5b3c213d9f972266a",
+    "tests/ProgramConstructionTest.cpp": "6e7ff007ec1c2f9e8642bd15fe4f3fecf5b35104571c31d5630fc492e2f779ba"
+  },
+  "performance": {
+    "repetitions": 7,
+    "irrelevant_units": [
+      0,
+      8,
+      32,
+      128
+    ],
+    "relevant_units": 2,
+    "ordering": "inventory scan, selective, whole in each fresh process; benchmarks after compilation",
+    "rss": "sampled process RSS including inventory and earlier phases; no substantial memory-saving claim",
+    "measurements": [
+      {
+        "irrelevant_units": 0,
+        "mode": "inventory",
+        "component": "ast_parse",
+        "repetitions": 7,
+        "median_ms": 2.059239,
+        "min_ms": 1.930922,
+        "max_ms": 2.438719,
+        "median_process_rss_mib": 72.0546875,
+        "invocations": [
+          2
+        ],
+        "loaded_units": [
+          0
+        ]
+      },
+      {
+        "irrelevant_units": 0,
+        "mode": "inventory",
+        "component": "ast_release",
+        "repetitions": 7,
+        "median_ms": 0.128904,
+        "min_ms": 0.123257,
+        "max_ms": 0.134525,
+        "median_process_rss_mib": 72.0546875,
+        "invocations": [
+          2
+        ],
+        "loaded_units": [
+          0
+        ]
+      },
+      {
+        "irrelevant_units": 0,
+        "mode": "inventory",
+        "component": "inventory_scan",
+        "repetitions": 7,
+        "median_ms": 2.412021,
+        "min_ms": 2.261684,
+        "max_ms": 2.776328,
+        "median_process_rss_mib": 72.0546875,
+        "invocations": [
+          1
+        ],
+        "loaded_units": [
+          0
+        ]
+      },
+      {
+        "irrelevant_units": 0,
+        "mode": "selective",
+        "component": "ast_parse",
+        "repetitions": 7,
+        "median_ms": 1.342841,
+        "min_ms": 1.288513,
+        "max_ms": 1.368243,
+        "median_process_rss_mib": 73.32421875,
+        "invocations": [
+          2
+        ],
+        "loaded_units": [
+          2
+        ]
+      },
+      {
+        "irrelevant_units": 0,
+        "mode": "selective",
+        "component": "ast_release",
+        "repetitions": 7,
+        "median_ms": 0.104451,
+        "min_ms": 0.102368,
+        "max_ms": 0.108501,
+        "median_process_rss_mib": 73.32421875,
+        "invocations": [
+          2
+        ],
+        "loaded_units": [
+          2
+        ]
+      },
+      {
+        "irrelevant_units": 0,
+        "mode": "selective",
+        "component": "cg_pta",
+        "repetitions": 7,
+        "median_ms": 0.030224,
+        "min_ms": 0.024723,
+        "max_ms": 0.031307,
+        "median_process_rss_mib": 72.71875,
+        "invocations": [
+          3
+        ],
+        "loaded_units": [
+          2
+        ]
+      },
+      {
+        "irrelevant_units": 0,
+        "mode": "selective",
+        "component": "dfg",
+        "repetitions": 7,
+        "median_ms": 0.011237,
+        "min_ms": 0.010825,
+        "max_ms": 0.012895,
+        "median_process_rss_mib": 72.71875,
+        "invocations": [
+          3
+        ],
+        "loaded_units": [
+          2
+        ]
+      },
+      {
+        "irrelevant_units": 0,
+        "mode": "selective",
+        "component": "fact_extraction",
+        "repetitions": 7,
+        "median_ms": 0.113945,
+        "min_ms": 0.100202,
+        "max_ms": 0.121352,
+        "median_process_rss_mib": 73.32421875,
+        "invocations": [
+          2
+        ],
+        "loaded_units": [
+          2
+        ]
+      },
+      {
+        "irrelevant_units": 0,
+        "mode": "selective",
+        "component": "inventory_validation",
+        "repetitions": 7,
+        "median_ms": 0.019632,
+        "min_ms": 0.018995,
+        "max_ms": 0.020124,
+        "median_process_rss_mib": 72.72265625,
+        "invocations": [
+          2
+        ],
+        "loaded_units": [
+          2
+        ]
+      },
+      {
+        "irrelevant_units": 0,
+        "mode": "selective",
+        "component": "program_construction",
+        "repetitions": 7,
+        "median_ms": 1.703283,
+        "min_ms": 1.623001,
+        "max_ms": 1.729482,
+        "median_process_rss_mib": 73.32421875,
+        "invocations": [
+          1
+        ],
+        "loaded_units": [
+          2
+        ]
+      },
+      {
+        "irrelevant_units": 0,
+        "mode": "selective",
+        "component": "selective_import",
+        "repetitions": 7,
+        "median_ms": 1.585498,
+        "min_ms": 1.511528,
+        "max_ms": 1.610755,
+        "median_process_rss_mib": 73.32421875,
+        "invocations": [
+          2
+        ],
+        "loaded_units": [
+          2
+        ]
+      },
+      {
+        "irrelevant_units": 0,
+        "mode": "whole",
+        "component": "ast_parse",
+        "repetitions": 7,
+        "median_ms": 1.314727,
+        "min_ms": 1.294719,
+        "max_ms": 1.335439,
+        "median_process_rss_mib": 73.3515625,
+        "invocations": [
+          2
+        ],
+        "loaded_units": [
+          2
+        ]
+      },
+      {
+        "irrelevant_units": 0,
+        "mode": "whole",
+        "component": "ast_release",
+        "repetitions": 7,
+        "median_ms": 0.106613,
+        "min_ms": 0.104787,
+        "max_ms": 0.108109,
+        "median_process_rss_mib": 73.3515625,
+        "invocations": [
+          2
+        ],
+        "loaded_units": [
+          2
+        ]
+      },
+      {
+        "irrelevant_units": 0,
+        "mode": "whole",
+        "component": "cg_pta",
+        "repetitions": 7,
+        "median_ms": 0.005099,
+        "min_ms": 0.004797,
+        "max_ms": 0.00534,
+        "median_process_rss_mib": 72.7578125,
+        "invocations": [
+          1
+        ],
+        "loaded_units": [
+          2
+        ]
+      },
+      {
+        "irrelevant_units": 0,
+        "mode": "whole",
+        "component": "dfg",
+        "repetitions": 7,
+        "median_ms": 0.001944,
+        "min_ms": 0.00188,
+        "max_ms": 0.002149,
+        "median_process_rss_mib": 72.7578125,
+        "invocations": [
+          1
+        ],
+        "loaded_units": [
+          2
+        ]
+      },
+      {
+        "irrelevant_units": 0,
+        "mode": "whole",
+        "component": "fact_extraction",
+        "repetitions": 7,
+        "median_ms": 0.030998,
+        "min_ms": 0.030155,
+        "max_ms": 0.033108,
+        "median_process_rss_mib": 73.3515625,
+        "invocations": [
+          2
+        ],
+        "loaded_units": [
+          2
+        ]
+      },
+      {
+        "irrelevant_units": 0,
+        "mode": "whole",
+        "component": "inventory_validation",
+        "repetitions": 7,
+        "median_ms": 0.019472,
+        "min_ms": 0.019012,
+        "max_ms": 0.020078,
+        "median_process_rss_mib": 72.7578125,
+        "invocations": [
+          2
+        ],
+        "loaded_units": [
+          2
+        ]
+      },
+      {
+        "irrelevant_units": 0,
+        "mode": "whole",
+        "component": "program_construction",
+        "repetitions": 7,
+        "median_ms": 1.526838,
+        "min_ms": 1.504342,
+        "max_ms": 1.549044,
+        "median_process_rss_mib": 73.3515625,
+        "invocations": [
+          1
+        ],
+        "loaded_units": [
+          2
+        ]
+      },
+      {
+        "irrelevant_units": 0,
+        "mode": "whole",
+        "component": "selective_import",
+        "repetitions": 7,
+        "median_ms": 1.472574,
+        "min_ms": 1.451216,
+        "max_ms": 1.49518,
+        "median_process_rss_mib": 73.3515625,
+        "invocations": [
+          1
+        ],
+        "loaded_units": [
+          2
+        ]
+      },
+      {
+        "irrelevant_units": 8,
+        "mode": "inventory",
+        "component": "ast_parse",
+        "repetitions": 7,
+        "median_ms": 7.909032,
+        "min_ms": 7.098626,
+        "max_ms": 9.608868,
+        "median_process_rss_mib": 72.28125,
+        "invocations": [
+          10
+        ],
+        "loaded_units": [
+          0
+        ]
+      },
+      {
+        "irrelevant_units": 8,
+        "mode": "inventory",
+        "component": "ast_release",
+        "repetitions": 7,
+        "median_ms": 0.574327,
+        "min_ms": 0.536278,
+        "max_ms": 0.655591,
+        "median_process_rss_mib": 72.28125,
+        "invocations": [
+          10
+        ],
+        "loaded_units": [
+          0
+        ]
+      },
+      {
+        "irrelevant_units": 8,
+        "mode": "inventory",
+        "component": "inventory_scan",
+        "repetitions": 7,
+        "median_ms": 9.037702,
+        "min_ms": 8.095702,
+        "max_ms": 10.895494,
+        "median_process_rss_mib": 72.28125,
+        "invocations": [
+          1
+        ],
+        "loaded_units": [
+          0
+        ]
+      },
+      {
+        "irrelevant_units": 8,
+        "mode": "selective",
+        "component": "ast_parse",
+        "repetitions": 7,
+        "median_ms": 1.301285,
+        "min_ms": 1.294473,
+        "max_ms": 2.184232,
+        "median_process_rss_mib": 73.46875,
+        "invocations": [
+          2
+        ],
+        "loaded_units": [
+          2
+        ]
+      },
+      {
+        "irrelevant_units": 8,
+        "mode": "selective",
+        "component": "ast_release",
+        "repetitions": 7,
+        "median_ms": 0.105544,
+        "min_ms": 0.100136,
+        "max_ms": 0.147368,
+        "median_process_rss_mib": 73.46875,
+        "invocations": [
+          2
+        ],
+        "loaded_units": [
+          2
+        ]
+      },
+      {
+        "irrelevant_units": 8,
+        "mode": "selective",
+        "component": "cg_pta",
+        "repetitions": 7,
+        "median_ms": 0.029507,
+        "min_ms": 0.025473,
+        "max_ms": 0.048052,
+        "median_process_rss_mib": 72.90234375,
+        "invocations": [
+          3
+        ],
+        "loaded_units": [
+          2
+        ]
+      },
+      {
+        "irrelevant_units": 8,
+        "mode": "selective",
+        "component": "dfg",
+        "repetitions": 7,
+        "median_ms": 0.011919,
+        "min_ms": 0.01025,
+        "max_ms": 0.019909,
+        "median_process_rss_mib": 72.90234375,
+        "invocations": [
+          3
+        ],
+        "loaded_units": [
+          2
+        ]
+      },
+      {
+        "irrelevant_units": 8,
+        "mode": "selective",
+        "component": "fact_extraction",
+        "repetitions": 7,
+        "median_ms": 0.109794,
+        "min_ms": 0.10455,
+        "max_ms": 0.162604,
+        "median_process_rss_mib": 73.46875,
+        "invocations": [
+          2
+        ],
+        "loaded_units": [
+          2
+        ]
+      },
+      {
+        "irrelevant_units": 8,
+        "mode": "selective",
+        "component": "inventory_validation",
+        "repetitions": 7,
+        "median_ms": 0.065214,
+        "min_ms": 0.062889,
+        "max_ms": 0.096693,
+        "median_process_rss_mib": 72.90625,
+        "invocations": [
+          2
+        ],
+        "loaded_units": [
+          2
+        ]
+      },
+      {
+        "irrelevant_units": 8,
+        "mode": "selective",
+        "component": "program_construction",
+        "repetitions": 7,
+        "median_ms": 1.730383,
+        "min_ms": 1.692557,
+        "max_ms": 2.780786,
+        "median_process_rss_mib": 73.46875,
+        "invocations": [
+          1
+        ],
+        "loaded_units": [
+          2
+        ]
+      },
+      {
+        "irrelevant_units": 8,
+        "mode": "selective",
+        "component": "selective_import",
+        "repetitions": 7,
+        "median_ms": 1.550965,
+        "min_ms": 1.530934,
+        "max_ms": 2.528376,
+        "median_process_rss_mib": 73.46875,
+        "invocations": [
+          2
+        ],
+        "loaded_units": [
+          2
+        ]
+      },
+      {
+        "irrelevant_units": 8,
+        "mode": "whole",
+        "component": "ast_parse",
+        "repetitions": 7,
+        "median_ms": 6.401536,
+        "min_ms": 6.261689,
+        "max_ms": 8.967382,
+        "median_process_rss_mib": 73.50390625,
+        "invocations": [
+          10
+        ],
+        "loaded_units": [
+          10
+        ]
+      },
+      {
+        "irrelevant_units": 8,
+        "mode": "whole",
+        "component": "ast_release",
+        "repetitions": 7,
+        "median_ms": 0.520119,
+        "min_ms": 0.489851,
+        "max_ms": 0.72506,
+        "median_process_rss_mib": 73.50390625,
+        "invocations": [
+          10
+        ],
+        "loaded_units": [
+          10
+        ]
+      },
+      {
+        "irrelevant_units": 8,
+        "mode": "whole",
+        "component": "cg_pta",
+        "repetitions": 7,
+        "median_ms": 0.006665,
+        "min_ms": 0.005885,
+        "max_ms": 0.009146,
+        "median_process_rss_mib": 72.94140625,
+        "invocations": [
+          1
+        ],
+        "loaded_units": [
+          10
+        ]
+      },
+      {
+        "irrelevant_units": 8,
+        "mode": "whole",
+        "component": "dfg",
+        "repetitions": 7,
+        "median_ms": 0.002465,
+        "min_ms": 0.002322,
+        "max_ms": 0.003073,
+        "median_process_rss_mib": 72.94140625,
+        "invocations": [
+          1
+        ],
+        "loaded_units": [
+          10
+        ]
+      },
+      {
+        "irrelevant_units": 8,
+        "mode": "whole",
+        "component": "fact_extraction",
+        "repetitions": 7,
+        "median_ms": 0.12589,
+        "min_ms": 0.120533,
+        "max_ms": 0.175868,
+        "median_process_rss_mib": 73.50390625,
+        "invocations": [
+          10
+        ],
+        "loaded_units": [
+          10
+        ]
+      },
+      {
+        "irrelevant_units": 8,
+        "mode": "whole",
+        "component": "inventory_validation",
+        "repetitions": 7,
+        "median_ms": 0.063175,
+        "min_ms": 0.062087,
+        "max_ms": 0.067967,
+        "median_process_rss_mib": 72.9453125,
+        "invocations": [
+          2
+        ],
+        "loaded_units": [
+          10
+        ]
+      },
+      {
+        "irrelevant_units": 8,
+        "mode": "whole",
+        "component": "program_construction",
+        "repetitions": 7,
+        "median_ms": 7.226531,
+        "min_ms": 7.134081,
+        "max_ms": 10.111567,
+        "median_process_rss_mib": 73.50390625,
+        "invocations": [
+          1
+        ],
+        "loaded_units": [
+          10
+        ]
+      },
+      {
+        "irrelevant_units": 8,
+        "mode": "whole",
+        "component": "selective_import",
+        "repetitions": 7,
+        "median_ms": 7.119151,
+        "min_ms": 7.023165,
+        "max_ms": 10.000636,
+        "median_process_rss_mib": 73.50390625,
+        "invocations": [
+          1
+        ],
+        "loaded_units": [
+          10
+        ]
+      },
+      {
+        "irrelevant_units": 32,
+        "mode": "inventory",
+        "component": "ast_parse",
+        "repetitions": 7,
+        "median_ms": 22.256222,
+        "min_ms": 21.852909,
+        "max_ms": 28.160318,
+        "median_process_rss_mib": 72.23828125,
+        "invocations": [
+          34
+        ],
+        "loaded_units": [
+          0
+        ]
+      },
+      {
+        "irrelevant_units": 32,
+        "mode": "inventory",
+        "component": "ast_release",
+        "repetitions": 7,
+        "median_ms": 1.823157,
+        "min_ms": 1.719268,
+        "max_ms": 2.132128,
+        "median_process_rss_mib": 72.2421875,
+        "invocations": [
+          34
+        ],
+        "loaded_units": [
+          0
+        ]
+      },
+      {
+        "irrelevant_units": 32,
+        "mode": "inventory",
+        "component": "inventory_scan",
+        "repetitions": 7,
+        "median_ms": 25.201787,
+        "min_ms": 24.703609,
+        "max_ms": 32.001064,
+        "median_process_rss_mib": 72.2421875,
+        "invocations": [
+          1
+        ],
+        "loaded_units": [
+          0
+        ]
+      },
+      {
+        "irrelevant_units": 32,
+        "mode": "selective",
+        "component": "ast_parse",
+        "repetitions": 7,
+        "median_ms": 1.289675,
+        "min_ms": 1.269832,
+        "max_ms": 1.397038,
+        "median_process_rss_mib": 73.36328125,
+        "invocations": [
+          2
+        ],
+        "loaded_units": [
+          2
+        ]
+      },
+      {
+        "irrelevant_units": 32,
+        "mode": "selective",
+        "component": "ast_release",
+        "repetitions": 7,
+        "median_ms": 0.10511,
+        "min_ms": 0.096261,
+        "max_ms": 0.130563,
+        "median_process_rss_mib": 73.36328125,
+        "invocations": [
+          2
+        ],
+        "loaded_units": [
+          2
+        ]
+      },
+      {
+        "irrelevant_units": 32,
+        "mode": "selective",
+        "component": "cg_pta",
+        "repetitions": 7,
+        "median_ms": 0.025637,
+        "min_ms": 0.022855,
+        "max_ms": 0.029991,
+        "median_process_rss_mib": 72.80859375,
+        "invocations": [
+          3
+        ],
+        "loaded_units": [
+          2
+        ]
+      },
+      {
+        "irrelevant_units": 32,
+        "mode": "selective",
+        "component": "dfg",
+        "repetitions": 7,
+        "median_ms": 0.010052,
+        "min_ms": 0.008687,
+        "max_ms": 0.011207,
+        "median_process_rss_mib": 72.80859375,
+        "invocations": [
+          3
+        ],
+        "loaded_units": [
+          2
+        ]
+      },
+      {
+        "irrelevant_units": 32,
+        "mode": "selective",
+        "component": "fact_extraction",
+        "repetitions": 7,
+        "median_ms": 0.105218,
+        "min_ms": 0.091693,
+        "max_ms": 0.116937,
+        "median_process_rss_mib": 73.36328125,
+        "invocations": [
+          2
+        ],
+        "loaded_units": [
+          2
+        ]
+      },
+      {
+        "irrelevant_units": 32,
+        "mode": "selective",
+        "component": "inventory_validation",
+        "repetitions": 7,
+        "median_ms": 0.197718,
+        "min_ms": 0.189204,
+        "max_ms": 0.21041,
+        "median_process_rss_mib": 72.81640625,
+        "invocations": [
+          2
+        ],
+        "loaded_units": [
+          2
+        ]
+      },
+      {
+        "irrelevant_units": 32,
+        "mode": "selective",
+        "component": "program_construction",
+        "repetitions": 7,
+        "median_ms": 1.832268,
+        "min_ms": 1.780827,
+        "max_ms": 1.989257,
+        "median_process_rss_mib": 73.36328125,
+        "invocations": [
+          1
+        ],
+        "loaded_units": [
+          2
+        ]
+      },
+      {
+        "irrelevant_units": 32,
+        "mode": "selective",
+        "component": "selective_import",
+        "repetitions": 7,
+        "median_ms": 1.515617,
+        "min_ms": 1.477368,
+        "max_ms": 1.664352,
+        "median_process_rss_mib": 73.36328125,
+        "invocations": [
+          2
+        ],
+        "loaded_units": [
+          2
+        ]
+      },
+      {
+        "irrelevant_units": 32,
+        "mode": "whole",
+        "component": "ast_parse",
+        "repetitions": 7,
+        "median_ms": 21.001549,
+        "min_ms": 20.729793,
+        "max_ms": 21.2353,
+        "median_process_rss_mib": 73.4375,
+        "invocations": [
+          34
+        ],
+        "loaded_units": [
+          34
+        ]
+      },
+      {
+        "irrelevant_units": 32,
+        "mode": "whole",
+        "component": "ast_release",
+        "repetitions": 7,
+        "median_ms": 1.660994,
+        "min_ms": 1.619075,
+        "max_ms": 1.726867,
+        "median_process_rss_mib": 73.4375,
+        "invocations": [
+          34
+        ],
+        "loaded_units": [
+          34
+        ]
+      },
+      {
+        "irrelevant_units": 32,
+        "mode": "whole",
+        "component": "cg_pta",
+        "repetitions": 7,
+        "median_ms": 0.008229,
+        "min_ms": 0.007407,
+        "max_ms": 0.008957,
+        "median_process_rss_mib": 72.90234375,
+        "invocations": [
+          1
+        ],
+        "loaded_units": [
+          34
+        ]
+      },
+      {
+        "irrelevant_units": 32,
+        "mode": "whole",
+        "component": "dfg",
+        "repetitions": 7,
+        "median_ms": 0.002886,
+        "min_ms": 0.00275,
+        "max_ms": 0.003733,
+        "median_process_rss_mib": 72.90234375,
+        "invocations": [
+          1
+        ],
+        "loaded_units": [
+          34
+        ]
+      },
+      {
+        "irrelevant_units": 32,
+        "mode": "whole",
+        "component": "fact_extraction",
+        "repetitions": 7,
+        "median_ms": 0.397977,
+        "min_ms": 0.394445,
+        "max_ms": 0.417124,
+        "median_process_rss_mib": 73.4375,
+        "invocations": [
+          34
+        ],
+        "loaded_units": [
+          34
+        ]
+      },
+      {
+        "irrelevant_units": 32,
+        "mode": "whole",
+        "component": "inventory_validation",
+        "repetitions": 7,
+        "median_ms": 0.198537,
+        "min_ms": 0.190201,
+        "max_ms": 0.201086,
+        "median_process_rss_mib": 72.91015625,
+        "invocations": [
+          2
+        ],
+        "loaded_units": [
+          34
+        ]
+      },
+      {
+        "irrelevant_units": 32,
+        "mode": "whole",
+        "component": "program_construction",
+        "repetitions": 7,
+        "median_ms": 23.630451,
+        "min_ms": 23.365572,
+        "max_ms": 23.930502,
+        "median_process_rss_mib": 73.4375,
+        "invocations": [
+          1
+        ],
+        "loaded_units": [
+          34
+        ]
+      },
+      {
+        "irrelevant_units": 32,
+        "mode": "whole",
+        "component": "selective_import",
+        "repetitions": 7,
+        "median_ms": 23.362571,
+        "min_ms": 23.109718,
+        "max_ms": 23.672361,
+        "median_process_rss_mib": 73.4375,
+        "invocations": [
+          1
+        ],
+        "loaded_units": [
+          34
+        ]
+      },
+      {
+        "irrelevant_units": 128,
+        "mode": "inventory",
+        "component": "ast_parse",
+        "repetitions": 7,
+        "median_ms": 81.671246,
+        "min_ms": 80.847913,
+        "max_ms": 83.018991,
+        "median_process_rss_mib": 72.6328125,
+        "invocations": [
+          130
+        ],
+        "loaded_units": [
+          0
+        ]
+      },
+      {
+        "irrelevant_units": 128,
+        "mode": "inventory",
+        "component": "ast_release",
+        "repetitions": 7,
+        "median_ms": 6.603172,
+        "min_ms": 6.346499,
+        "max_ms": 6.675298,
+        "median_process_rss_mib": 72.640625,
+        "invocations": [
+          130
+        ],
+        "loaded_units": [
+          0
+        ]
+      },
+      {
+        "irrelevant_units": 128,
+        "mode": "inventory",
+        "component": "inventory_scan",
+        "repetitions": 7,
+        "median_ms": 92.031917,
+        "min_ms": 91.264991,
+        "max_ms": 93.492313,
+        "median_process_rss_mib": 72.640625,
+        "invocations": [
+          1
+        ],
+        "loaded_units": [
+          0
+        ]
+      },
+      {
+        "irrelevant_units": 128,
+        "mode": "selective",
+        "component": "ast_parse",
+        "repetitions": 7,
+        "median_ms": 1.288206,
+        "min_ms": 1.237101,
+        "max_ms": 1.345357,
+        "median_process_rss_mib": 73.88671875,
+        "invocations": [
+          2
+        ],
+        "loaded_units": [
+          2
+        ]
+      },
+      {
+        "irrelevant_units": 128,
+        "mode": "selective",
+        "component": "ast_release",
+        "repetitions": 7,
+        "median_ms": 0.097944,
+        "min_ms": 0.092183,
+        "max_ms": 0.101449,
+        "median_process_rss_mib": 73.88671875,
+        "invocations": [
+          2
+        ],
+        "loaded_units": [
+          2
+        ]
+      },
+      {
+        "irrelevant_units": 128,
+        "mode": "selective",
+        "component": "cg_pta",
+        "repetitions": 7,
+        "median_ms": 0.031131,
+        "min_ms": 0.027978,
+        "max_ms": 0.042899,
+        "median_process_rss_mib": 73.33984375,
+        "invocations": [
+          3
+        ],
+        "loaded_units": [
+          2
+        ]
+      },
+      {
+        "irrelevant_units": 128,
+        "mode": "selective",
+        "component": "dfg",
+        "repetitions": 7,
+        "median_ms": 0.010424,
+        "min_ms": 0.00993,
+        "max_ms": 0.010715,
+        "median_process_rss_mib": 73.33984375,
+        "invocations": [
+          3
+        ],
+        "loaded_units": [
+          2
+        ]
+      },
+      {
+        "irrelevant_units": 128,
+        "mode": "selective",
+        "component": "fact_extraction",
+        "repetitions": 7,
+        "median_ms": 0.107854,
+        "min_ms": 0.09983,
+        "max_ms": 0.112276,
+        "median_process_rss_mib": 73.88671875,
+        "invocations": [
+          2
+        ],
+        "loaded_units": [
+          2
+        ]
+      },
+      {
+        "irrelevant_units": 128,
+        "mode": "selective",
+        "component": "inventory_validation",
+        "repetitions": 7,
+        "median_ms": 0.741073,
+        "min_ms": 0.725191,
+        "max_ms": 0.75402,
+        "median_process_rss_mib": 73.33984375,
+        "invocations": [
+          2
+        ],
+        "loaded_units": [
+          2
+        ]
+      },
+      {
+        "irrelevant_units": 128,
+        "mode": "selective",
+        "component": "program_construction",
+        "repetitions": 7,
+        "median_ms": 2.426902,
+        "min_ms": 2.344817,
+        "max_ms": 2.481411,
+        "median_process_rss_mib": 73.88671875,
+        "invocations": [
+          1
+        ],
+        "loaded_units": [
+          2
+        ]
+      },
+      {
+        "irrelevant_units": 128,
+        "mode": "selective",
+        "component": "selective_import",
+        "repetitions": 7,
+        "median_ms": 1.515029,
+        "min_ms": 1.457007,
+        "max_ms": 1.581413,
+        "median_process_rss_mib": 73.88671875,
+        "invocations": [
+          2
+        ],
+        "loaded_units": [
+          2
+        ]
+      },
+      {
+        "irrelevant_units": 128,
+        "mode": "whole",
+        "component": "ast_parse",
+        "repetitions": 7,
+        "median_ms": 80.144703,
+        "min_ms": 78.084039,
+        "max_ms": 81.101446,
+        "median_process_rss_mib": 74.125,
+        "invocations": [
+          130
+        ],
+        "loaded_units": [
+          130
+        ]
+      },
+      {
+        "irrelevant_units": 128,
+        "mode": "whole",
+        "component": "ast_release",
+        "repetitions": 7,
+        "median_ms": 6.301721,
+        "min_ms": 6.161843,
+        "max_ms": 6.721351,
+        "median_process_rss_mib": 74.125,
+        "invocations": [
+          130
+        ],
+        "loaded_units": [
+          130
+        ]
+      },
+      {
+        "irrelevant_units": 128,
+        "mode": "whole",
+        "component": "cg_pta",
+        "repetitions": 7,
+        "median_ms": 0.020726,
+        "min_ms": 0.019732,
+        "max_ms": 0.027247,
+        "median_process_rss_mib": 73.63671875,
+        "invocations": [
+          1
+        ],
+        "loaded_units": [
+          130
+        ]
+      },
+      {
+        "irrelevant_units": 128,
+        "mode": "whole",
+        "component": "dfg",
+        "repetitions": 7,
+        "median_ms": 0.00799,
+        "min_ms": 0.007608,
+        "max_ms": 0.009402,
+        "median_process_rss_mib": 73.63671875,
+        "invocations": [
+          1
+        ],
+        "loaded_units": [
+          130
+        ]
+      },
+      {
+        "irrelevant_units": 128,
+        "mode": "whole",
+        "component": "fact_extraction",
+        "repetitions": 7,
+        "median_ms": 1.579438,
+        "min_ms": 1.563739,
+        "max_ms": 1.619214,
+        "median_process_rss_mib": 74.125,
+        "invocations": [
+          130
+        ],
+        "loaded_units": [
+          130
+        ]
+      },
+      {
+        "irrelevant_units": 128,
+        "mode": "whole",
+        "component": "inventory_validation",
+        "repetitions": 7,
+        "median_ms": 0.753659,
+        "min_ms": 0.729043,
+        "max_ms": 0.784162,
+        "median_process_rss_mib": 73.640625,
+        "invocations": [
+          2
+        ],
+        "loaded_units": [
+          130
+        ]
+      },
+      {
+        "irrelevant_units": 128,
+        "mode": "whole",
+        "component": "program_construction",
+        "repetitions": 7,
+        "median_ms": 90.205889,
+        "min_ms": 87.928395,
+        "max_ms": 91.396305,
+        "median_process_rss_mib": 74.125,
+        "invocations": [
+          1
+        ],
+        "loaded_units": [
+          130
+        ]
+      },
+      {
+        "irrelevant_units": 128,
+        "mode": "whole",
+        "component": "selective_import",
+        "repetitions": 7,
+        "median_ms": 89.28325,
+        "min_ms": 87.034518,
+        "max_ms": 90.444941,
+        "median_process_rss_mib": 74.125,
+        "invocations": [
+          1
+        ],
+        "loaded_units": [
+          130
+        ]
+      }
+    ]
+  },
+  "limitations": [
+    "Whole mode means configured inputs and configured roots, not proven link closure",
+    "Scanned inventory preprocessing still parses all configured inputs; reusable only in memory in this version",
+    "GlobalDefinitions includes all indexed global-definition units, not precise writer discovery",
+    "Source/header/compdb hashes do not make a hermetic toolchain or persistent build cache",
+    "Function requests can extract complete TUs and included headers",
+    "Finalization-only new targets remain unresolved; expanding or changing roots requires a new session",
+    "Default full-ASan allocator annotation checking is not claimed with system uninstrumented LLVM",
+    "No V8 acceptance, GuardRT state-budget resolution, concurrency implementation or F2 claim"
+  ],
+  "artifacts": "GuardRT workspace .work-tem/wpg-selective: commit-*-tests.log, commit-strict-construction.log, commit-static-review.log, coverage/commit-*, mutations/, benchmark-commit/",
+  "static_checks": {
+    "tool": "clang-tidy-18",
+    "checks": [
+      "clang-analyzer-*",
+      "bugprone-use-after-move",
+      "readability-function-size (100 lines)"
+    ],
+    "unsuppressed_user_code_findings": 0,
+    "non_user_header_warnings_suppressed": 73,
+    "diff_check": "passed"
+  },
+  "review_findings": [
+    {
+      "severity": "correctness",
+      "status": "fixed",
+      "issue": "Whole-mode explicit symbol requests trusted supplied index entries without an uncertainty qualification",
+      "test": "construction_symbol_requests",
+      "mutation": "trust_whole_symbol_index"
+    }
+  ]
+}

@@ -1,4 +1,5 @@
 #include <CallGraphPTA.h>
+#include <ProgramConstruction.h>
 #include <DataFlowGraph.h>
 #include <InterCFG.h>
 #include <Profiling.h>
@@ -41,4 +42,21 @@ int main(int argc, char **argv) {
                 << " calls=" << result->calls.size()
                 << " dfg_edges=" << result->dataFlow->edges().size() << '\n';
     }
+  auto inventory = wpgkit::SourceInventory::scan(argv[1], "installed-client");
+  if (!inventory) {
+    std::cerr << llvm::toString(inventory.takeError()) << '\n';
+    return 1;
+  }
+  wpgkit::ProgramAnalysisRequest request;
+  request.mode = wpgkit::ConstructionMode::Selective;
+  request.roots = {"entry"};
+  auto snapshot = wpgkit::ProgramConstruction::analyze(*inventory, request);
+  if (!snapshot) {
+    std::cerr << llvm::toString(snapshot.takeError()) << '\n';
+    return 1;
+  }
+  if (!snapshot->identity || !snapshot->graph->finalized ||
+      snapshot->coverage.loadedSources.size() != 1 ||
+      snapshot->graph->reachable.size() != 4)
+    return 1;
 }

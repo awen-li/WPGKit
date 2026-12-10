@@ -267,3 +267,12 @@ pinned IREE regression scripts are under `tests/integration`; large compiler
 benchmarks are not run by the default suite.
 
 License: Apache-2.0. Existing source attribution is retained; see [NOTICE](NOTICE).
+
+### Selective program construction
+
+`ProgramConstruction.h` provides whole-input construction (the default) and
+selective TU loading over the existing fixed-root analysis session. A reusable
+`SourceInventory` supplies compilation commands and exact definition mappings;
+its optional AST scan has a separate, explicit preprocessing cost. See
+[the construction contracts](docs/selective-construction.md) and
+[validation and limitations](docs/selective-validation.md).

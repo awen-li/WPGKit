@@ -19,6 +19,7 @@ run("${CMAKE_COMMAND}" -S "${CLIENT_DIR}" -B "${WORK_DIR}/client-build"
   "-DCMAKE_PREFIX_PATH=${WORK_DIR}/relocated" "-DLLVM_DIR=${LLVM_DIR}"
   "-DWPGKIT_CLANG_INCLUDE_DIR=${CLANG_INCLUDE}"
   "-DCMAKE_CXX_COMPILER=${CXX}" "-DCMAKE_C_COMPILER=${CC}"
+  "-DCMAKE_CXX_FLAGS=${CXX_FLAGS}"
   "-DCMAKE_BUILD_TYPE=${CONFIG}")
 run("${CMAKE_COMMAND}" --build "${WORK_DIR}/client-build" --config "${CONFIG}" -j 2)
 file(WRITE "${WORK_DIR}/fixture.cpp"

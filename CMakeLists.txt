@@ -5,7 +5,8 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
-set(_wpgkit_tmp "${CMAKE_CURRENT_SOURCE_DIR}/.work-tmp/tmp")
+set(_wpgkit_tmp "${CMAKE_CURRENT_SOURCE_DIR}/.work-tmp/tmp" CACHE PATH
+  "Temporary files for compilation and tests")
 file(MAKE_DIRECTORY "${_wpgkit_tmp}")
 foreach(variable TMPDIR TMP TEMP)
   set(ENV{${variable}} "${_wpgkit_tmp}")
@@ -37,6 +38,8 @@ add_library(wpgkit_objects OBJECT
   src/wpg/LinkMapInventory.cpp
   src/clang/LocalDataFlow.cpp
   src/wpg/ProgramInputs.cpp
+  src/wpg/SourceInventory.cpp
+  src/wpg/ProgramConstruction.cpp
   src/clang/ClangCFGLifter.cpp
   src/clang/ClangDataFlow.cpp
   src/clang/ClangStorage.cpp

@@ -1,4 +1,5 @@
 #include "CallGraphPTA.h"
+#include "ProgramInputSupport.h"
 #include "LinkMapInventory.h"
 #include "Profiling.h"
 #include "clang/AST/ASTContext.h"
@@ -24,7 +25,7 @@
 #endif
 
 namespace wpgkit {
-namespace {
+namespace input {
 
 using clang::tooling::CompileCommand;
 
@@ -214,7 +215,8 @@ loadDatabase(const std::string &directory) {
   return database;
 }
 
-} // namespace
+} // namespace input
+using namespace input;
 
 llvm::Expected<CallGraphResult>
 CallGraphPTA::runFiles(const std::vector<std::string> &sources,
