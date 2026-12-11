@@ -58,6 +58,10 @@ struct DataNode final {
 struct DataEdge final {
   DataNodeId source, target;
   DataEdgeKind kind = DataEdgeKind::Value;
+  // Only Memory edges: this contributing access is fully represented by the
+  // event's Location edges. Other accesses to the same partition may remain
+  // unrefined, so this flag participates in edge deduplication.
+  bool locationCovered = false;
   CallConnectionId
       connection; // Actual/formal and return edges match inter-CFG IDs.
   auto operator<=>(const DataEdge &) const = default;
@@ -71,7 +75,9 @@ struct DataGap final {
 };
 
 // Targets already represented by the DFG, including partition members.
-// Exact identifies a location edge, not uniqueness across runtime activations.
+// Exact means every contributing access is resolved by Location edges, not
+// uniqueness across runtime activations. Unrefined Memory edges retain their
+// partitions and members, even when another access has an exact location.
 // Unknown remains true if any possible target is unresolved, even with an
 // exact edge. No access evidence is also unknown, never an empty target proof.
 struct MemoryTargets final {
@@ -95,8 +101,10 @@ public:
   void addBody(BodyId body, std::span<const DataNode> nodes);
   [[nodiscard]] DataNodeId localNode(BodyId body, std::uint32_t index) const;
   [[nodiscard]] std::span<const DataNode> bodyNodes(BodyId body) const;
+  // Set locationCovered only for a Memory contribution whose full target set
+  // is also emitted as Location edges in the same access direction.
   void addEdge(DataNodeId source, DataNodeId target, DataEdgeKind kind,
-               CallConnectionId connection = {});
+               CallConnectionId connection = {}, bool locationCovered = false);
 
   void addGap(DataGap gap) {
     gaps_.push_back(gap);

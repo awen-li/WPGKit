@@ -238,11 +238,10 @@ private:
         partition.singletonPointers.insert(access.pointer);
       partition.pointees.emplace(access.pointer, representative);
     }
-    if (pta.fieldSensitive())
-      for (std::uint32_t object = 0; object < partition.parents.size();
-           ++object)
-        if (partition.parents[object] != object)
-          partition.summaries.insert(partition.root(object));
+    // A merged partition is not unique storage even without exact locations.
+    for (std::uint32_t object = 0; object < partition.parents.size(); ++object)
+      if (partition.parents[object] != object)
+        partition.summaries.insert(partition.root(object));
     return partition;
   }
 
@@ -258,6 +257,7 @@ private:
       if (object != NoDataIndex && access.indirect)
         object = partition.pointees.at(object);
       DataNodeId region;
+      bool locationCovered = false;
       if (object == NoDataIndex) {
         auto &unknown = access.write ? unknownWrite : unknownRead;
         if (!unknown.isValid())
@@ -290,10 +290,14 @@ private:
           graph->addEdge(access.write ? access.node : cell->second,
                          access.write ? cell->second : access.node,
                          DataEdgeKind::Location);
+          // Refine this access only; another access at the same event may use
+          // this partition without a singleton target.
+          locationCovered = true;
         }
       }
       graph->addEdge(access.write ? access.node : region,
-                     access.write ? region : access.node, DataEdgeKind::Memory);
+                     access.write ? region : access.node, DataEdgeKind::Memory,
+                     {}, locationCovered);
     }
     for (const auto &[object, node] : regions) {
       if (unknownRead.isValid())

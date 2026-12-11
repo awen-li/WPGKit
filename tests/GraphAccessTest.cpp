@@ -15,8 +15,8 @@ void check(bool condition, const char *message) {
 
 void memory() {
   DataFlowGraph graph;
-  const auto read = graph.addNode({{}, DataNodeKind::Value});
-  const auto write = graph.addNode({{}, DataNodeKind::Definition});
+  auto read = graph.addNode({{}, DataNodeKind::Value});
+  auto write = graph.addNode({{}, DataNodeKind::Definition});
   const auto region = graph.addNode({{}, DataNodeKind::Memory});
   const auto first = graph.addNode({{}, DataNodeKind::Memory, 0, true});
   const auto second = graph.addNode({{}, DataNodeKind::Memory});
@@ -35,6 +35,10 @@ void memory() {
   check(graph.memoryTargets(read, true).unknown &&
             graph.memoryTargets(DataNodeId{999}, false).unknown,
         "absent access and invalid identity remain unknown");
+  read = graph.addNode({{}, DataNodeKind::Value});
+  write = graph.addNode({{}, DataNodeKind::Definition});
+  graph.addEdge(region, read, DataEdgeKind::Memory, {}, true);
+  graph.addEdge(write, region, DataEdgeKind::Memory, {}, true);
   graph.addEdge(first, read, DataEdgeKind::Location);
   graph.addEdge(write, first, DataEdgeKind::Location);
   graph.prepare();
@@ -58,6 +62,70 @@ void memory() {
   graph.prepare();
   check(graph.memoryTargets(read, false).locations == std::vector{first, second},
         "multiple location edges do not imply a singleton");
+}
+
+void mixedGraph() {
+  for (bool overlap : {false, true}) {
+    DataFlowGraph graph;
+    const auto event = graph.addNode({{}, DataNodeKind::CallResult});
+    const auto a = graph.addNode({{}, DataNodeKind::Memory, 1, true});
+    const auto b = graph.addNode({{}, DataNodeKind::Memory, 2, true});
+    const auto region = graph.addNode({{}, DataNodeKind::Memory, 3});
+    graph.addEdge(region, b, DataEdgeKind::Location);
+    if (overlap)
+      graph.addEdge(region, a, DataEdgeKind::Location);
+    for (bool write : {false, true}) {
+      graph.addEdge(write ? event : a, write ? a : event, DataEdgeKind::Location);
+      graph.addEdge(write ? event : region, write ? region : event,
+                    DataEdgeKind::Memory);
+    }
+    graph.prepare();
+    for (bool write : {false, true}) {
+      const auto targets = graph.memoryTargets(event, write);
+      check(targets.locations == std::vector{a, b, region} && !targets.exact &&
+                !targets.unknown && !targets.uniqueStorage,
+            "exact access cannot erase a separate may access, even in its partition");
+    }
+  }
+}
+
+void coveredAccesses() {
+  DataFlowGraph graph;
+  const auto event = graph.addNode({{}, DataNodeKind::CallResult});
+  const auto region = graph.addNode({{}, DataNodeKind::Memory});
+  const auto a = graph.addNode({{}, DataNodeKind::Memory, 1, true});
+  const auto b = graph.addNode({{}, DataNodeKind::Memory, 2, true});
+  graph.addEdge(region, a, DataEdgeKind::Location);
+  graph.addEdge(region, b, DataEdgeKind::Location);
+  for (bool write : {false, true}) {
+    graph.addEdge(write ? event : region, write ? region : event,
+                  DataEdgeKind::Memory, {}, true);
+    graph.addEdge(write ? event : a, write ? a : event, DataEdgeKind::Location);
+  }
+  graph.prepare();
+  for (bool write : {false, true}) {
+    const auto targets = graph.memoryTargets(event, write);
+    check(targets.exact && !targets.unknown && targets.uniqueStorage &&
+              targets.locations == std::vector{a},
+          "fully covered access preserves singleton refinement inside a partition");
+  }
+  // Same endpoints as the covered edge: deduplication must keep the may access.
+  graph.addEdge(region, event, DataEdgeKind::Memory);
+  graph.addEdge(region, event, DataEdgeKind::Memory);
+  graph.prepare();
+  const auto read = graph.memoryTargets(event, false);
+  check(!read.exact && !read.unknown && !read.uniqueStorage &&
+            read.locations == std::vector{region, a, b},
+        "overlapping covered and uncovered contributions survive deduplication");
+  check(graph.memoryTargets(event, true).uniqueStorage,
+        "may reads do not weaken independent exact writes");
+  const auto unknown = graph.addNode({{}, DataNodeKind::Unknown});
+  graph.addEdge(event, unknown, DataEdgeKind::Memory);
+  graph.prepare();
+  const auto write = graph.memoryTargets(event, true);
+  check(write.unknown && !write.exact && !write.uniqueStorage &&
+            write.locations == std::vector{a},
+        "unknown writes preserve known cells without claiming exactness");
 }
 
 void recursion() {
@@ -88,5 +156,7 @@ void recursion() {
 
 int main() {
   memory();
+  mixedGraph();
+  coveredAccesses();
   recursion();
 }

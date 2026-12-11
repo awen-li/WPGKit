@@ -36,10 +36,11 @@ std::span<const DataNode> DataFlowGraph::bodyNodes(BodyId body) const {
 }
 
 void DataFlowGraph::addEdge(DataNodeId source, DataNodeId target,
-                            DataEdgeKind kind, CallConnectionId connection) {
+                            DataEdgeKind kind, CallConnectionId connection,
+                            bool locationCovered) {
   if (!node(source) || !node(target))
     throw std::invalid_argument("invalid DFG node");
-  edges_.push_back({source, target, kind, connection});
+  edges_.push_back({source, target, kind, locationCovered, connection});
 }
 
 const DataNode *DataFlowGraph::node(DataNodeId id) const noexcept {
@@ -83,7 +84,7 @@ std::vector<DataEdge> DataFlowGraph::incoming(DataNodeId id) const {
 MemoryTargets DataFlowGraph::memoryTargets(DataNodeId event, bool write) const {
   MemoryTargets result;
   result.unknown = false;
-  std::vector<DataNodeId> exact;
+  bool hasExact = false, hasMay = false;
   const auto inspect = [&](const DataEdge &edge) {
     if (edge.kind != DataEdgeKind::Memory && edge.kind != DataEdgeKind::Location)
       return;
@@ -92,8 +93,10 @@ MemoryTargets DataFlowGraph::memoryTargets(DataNodeId event, bool write) const {
     if (!target || target->kind != DataNodeKind::Memory) {
       result.unknown = true;
     } else if (edge.kind == DataEdgeKind::Location) {
-      exact.push_back(id);
-    } else {
+      hasExact = true;
+      result.locations.push_back(id);
+    } else if (!edge.locationCovered) {
+      hasMay = true;
       result.locations.push_back(id);
       for (const auto &member : outgoing(id))
         if (member.kind == DataEdgeKind::Location) {
@@ -108,14 +111,12 @@ MemoryTargets DataFlowGraph::memoryTargets(DataNodeId event, bool write) const {
   else
     for (const auto &edge : incoming(event))
       inspect(edge);
-  result.exact = !exact.empty();
-  if (result.exact)
-    result.locations = std::move(exact);
   std::sort(result.locations.begin(), result.locations.end());
   result.locations.erase(
       std::unique(result.locations.begin(), result.locations.end()),
       result.locations.end());
   result.unknown |= result.locations.empty();
+  result.exact = hasExact && !hasMay && !result.unknown;
   result.uniqueStorage =
       !result.unknown && result.exact && result.locations.size() == 1 &&
       node(result.locations.front())->uniqueStorage;
