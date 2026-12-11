@@ -58,6 +58,67 @@ void DataFlowGraph::prepare() {
   std::sort(incoming_.begin(), incoming_.end(), [&](auto a, auto b) {
     return std::pair{edges_[a].target, a} < std::pair{edges_[b].target, b};
   });
+  connections_.clear();
+  for (std::size_t i = 0; i < edges_.size(); ++i)
+    if (edges_[i].connection.isValid())
+      connections_.push_back(i);
+  std::sort(connections_.begin(), connections_.end(), [&](auto a, auto b) {
+    return std::pair{edges_[a].connection, a} <
+           std::pair{edges_[b].connection, b};
+  });
+  indexMemory();
+}
+
+const MemoryFootprint *DataFlowGraph::memoryFootprint(BodyId body) const {
+  const auto found = memory_.find(body);
+  return found == memory_.end() ? nullptr : &found->second;
+}
+
+void DataFlowGraph::indexMemory() {
+  memory_.clear();
+  for (const auto &[body, range] : bodies_)
+    memory_.try_emplace(body);
+  for (const auto &node : nodes_)
+    if (node.position.body.isValid())
+      memory_.try_emplace(node.position.body);
+  for (const auto &gap : gaps_)
+    if (gap.kind == DataGapKind::ProgramMemorySummary)
+      continue;
+    else if (gap.position.body.isValid())
+      memory_[gap.position.body].unknown = true;
+    else
+      for (auto &[body, footprint] : memory_)
+        footprint.unknown = true;
+  for (const auto &edge : edges_) {
+    if (edge.kind != DataEdgeKind::Memory &&
+        edge.kind != DataEdgeKind::Location)
+      continue;
+    for (bool write : {false, true}) {
+      const auto access = write ? edge.source : edge.target;
+      const auto cell = write ? edge.target : edge.source;
+      const auto *event = node(access), *location = node(cell);
+      if (!event->position.body.isValid() ||
+          event->kind == DataNodeKind::Memory)
+        continue;
+      auto &footprint = memory_[event->position.body];
+      footprint.writes |= write;
+      if (location->kind != DataNodeKind::Memory) {
+        footprint.unknown = true;
+        continue;
+      }
+      footprint.locations.push_back(cell);
+      for (const auto &member : outgoing(cell))
+        if (member.kind == DataEdgeKind::Location &&
+            node(member.target)->kind == DataNodeKind::Memory)
+          footprint.locations.push_back(member.target);
+    }
+  }
+  for (auto &[body, footprint] : memory_) {
+    auto &locations = footprint.locations;
+    std::sort(locations.begin(), locations.end());
+    locations.erase(std::unique(locations.begin(), locations.end()),
+                    locations.end());
+  }
 }
 
 std::span<const DataEdge> DataFlowGraph::outgoing(DataNodeId id) const {
@@ -77,6 +138,17 @@ std::vector<DataEdge> DataFlowGraph::incoming(DataNodeId id) const {
       incoming_.begin(), incoming_.end(), id,
       [&](auto index, auto key) { return edges_[index].target < key; });
   for (; found != incoming_.end() && edges_[*found].target == id; ++found)
+    result.push_back(edges_[*found]);
+  return result;
+}
+
+std::vector<DataEdge> DataFlowGraph::callEdges(CallConnectionId id) const {
+  std::vector<DataEdge> result;
+  auto found = std::lower_bound(
+      connections_.begin(), connections_.end(), id,
+      [&](auto index, auto key) { return edges_[index].connection < key; });
+  for (; found != connections_.end() && edges_[*found].connection == id;
+       ++found)
     result.push_back(edges_[*found]);
   return result;
 }

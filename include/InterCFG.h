@@ -88,6 +88,9 @@ public:
   void prepare();
 
   [[nodiscard]] const FunctionCFG *cfg(BodyId body) const noexcept;
+  // Local CFG only: every path is finite and ends at the exit. Call effects
+  // and recursive call cycles require separate checks by the client.
+  [[nodiscard]] bool finitePathsToExit(BodyId body) const;
   [[nodiscard]] std::optional<CFGPosition> entry(BodyId body) const noexcept;
   [[nodiscard]] std::optional<CFGPosition> exit(BodyId body) const noexcept;
   [[nodiscard]] std::vector<InterCFGEdge> successors(CFGPosition source) const;

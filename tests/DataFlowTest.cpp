@@ -304,6 +304,13 @@ void calls() {
     const auto incoming = direct.dataFlow->incoming(edge.target);
     check(std::find(incoming.begin(), incoming.end(), edge) != incoming.end(),
           "reverse queries agree with forward edges");
+    if (edge.connection.isValid()) {
+      const auto connected = direct.dataFlow->callEdges(edge.connection);
+      check(
+          std::find(connected.begin(), connected.end(), edge) !=
+              connected.end(),
+          "call queries include extracted receiver, argument and return edges");
+    }
   }
   const auto indirect = fixture(
       "int id(int x){return x;} int entry(int x){auto p=id; return p(x);}");
@@ -665,7 +672,119 @@ void constructorReceivers() {
   check(returnedField, "directly returned construction has receiver storage");
 }
 
+void callConnectionIndex() {
+  DataFlowGraph graph;
+  const auto formal = graph.addNode({{}, DataNodeKind::Parameter});
+  const auto returned = graph.addNode({{}, DataNodeKind::Return});
+  constexpr unsigned callers = 10000;
+  for (unsigned i = callers; i > 0; --i) {
+    const auto actual = graph.addNode({{}, DataNodeKind::Argument});
+    const auto result = graph.addNode({{}, DataNodeKind::CallResult});
+    const CallConnectionId connection{i};
+    graph.addEdge(actual, formal, DataEdgeKind::ActualFormal, connection);
+    graph.addEdge(returned, result, DataEdgeKind::Return, connection);
+    graph.addEdge(actual, formal, DataEdgeKind::ActualFormal, connection);
+    graph.addEdge(actual, result, DataEdgeKind::Summary);
+  }
+  graph.prepare();
+  for (unsigned i : {1u, callers / 2, callers}) {
+    std::vector<DataEdge> expected;
+    for (const auto &edge : graph.edges())
+      if (edge.connection == CallConnectionId{i})
+        expected.push_back(edge);
+    check(
+        graph.callEdges(CallConnectionId{i}) == expected &&
+            expected.size() == 2,
+        "connection index preserves exact edges and ordering among many callers");
+  }
+  check(graph.callEdges({}).empty() &&
+            graph.callEdges(CallConnectionId{callers + 1}).empty(),
+        "invalid and absent connections do not return unrelated edges");
+  const auto extra = graph.addNode({{}, DataNodeKind::Receiver});
+  graph.addEdge(extra, formal, DataEdgeKind::ActualFormal, CallConnectionId{1});
+  graph.prepare();
+  const auto copied = graph;
+  check(copied.callEdges(CallConnectionId{1}).size() == 3 &&
+            copied.callEdges(CallConnectionId{2}).size() == 2,
+        "prepare rebuilds the owned index after appending edges and copying");
+  graph.prepare();
+  check(graph.callEdges(CallConnectionId{1}) ==
+            copied.callEdges(CallConnectionId{1}),
+        "repeated prepare does not duplicate connection-index entries");
+}
+
+void memoryFootprints() {
+  DataFlowGraph graph;
+  const DataNode nodes[] = {
+      {{BodyId{1}, BlockId{1}, 0}, DataNodeKind::Value},
+      {{BodyId{1}, BlockId{1}, 1}, DataNodeKind::Definition}};
+  graph.addBody(BodyId{1}, nodes);
+  graph.addBody(BodyId{2}, {});
+  const auto partition = graph.addNode({{}, DataNodeKind::Memory});
+  const auto member = graph.addNode({{}, DataNodeKind::Memory});
+  const auto unrelated = graph.addNode({{}, DataNodeKind::Memory});
+  graph.addEdge(partition, member, DataEdgeKind::Location);
+  graph.addEdge(partition, graph.localNode(BodyId{1}, 0), DataEdgeKind::Memory);
+  graph.prepare();
+  const auto *read = graph.memoryFootprint(BodyId{1});
+  check(read && !read->unknown && !read->writes &&
+            read->locations == std::vector{partition, member},
+        "body memory input includes partition aliases without unrelated cells");
+  check(graph.memoryFootprint(BodyId{2}) &&
+            graph.memoryFootprint(BodyId{2})->locations.empty() &&
+            !graph.memoryFootprint(BodyId{2})->unknown &&
+            !graph.memoryFootprint(BodyId{3}),
+        "captured empty body differs from unavailable footprint");
+  graph.addEdge(graph.localNode(BodyId{1}, 1), unrelated, DataEdgeKind::Memory);
+  graph.prepare();
+  check(graph.memoryFootprint(BodyId{1})->writes &&
+            graph.memoryFootprint(BodyId{1})->locations.size() == 3,
+        "write footprints are rebuilt when graph edges grow");
+  graph.addGap({{BodyId{1}, BlockId{1}, 0}, DataGapKind::UnknownAddress, {}});
+  graph.prepare();
+  const auto copy = graph;
+  check(copy.memoryFootprint(BodyId{1})->unknown &&
+            !copy.memoryFootprint(BodyId{2})->unknown,
+        "unknown access cannot be reported as a closed footprint");
+  graph.addGap({{}, DataGapKind::ProgramMemorySummary, {}});
+  graph.prepare();
+  check(
+      !graph.memoryFootprint(BodyId{2})->unknown && graph.gaps().size() == 2,
+      "program memory summary stays explicit without inventing local effects");
+  graph.addGap({{}, DataGapKind::UnknownAddress, {}});
+  graph.prepare();
+  check(graph.memoryFootprint(BodyId{2})->unknown,
+        "unlocated extraction gap prevents a closed footprint for any body");
+}
+
+void programAndLocalEffects() {
+  const auto program =
+      fixture("void external(int *); int pure(){return 42;}"
+              "int entry(int *p){external(p); return pure();}");
+  const auto &graph = *program.dataFlow;
+  check(program.unknownMemoryEffects &&
+            std::any_of(graph.gaps().begin(), graph.gaps().end(),
+                        [](const auto &gap) {
+                          return gap.kind == DataGapKind::ProgramMemorySummary;
+                        }),
+        "program-wide uncertainty remains in the graph");
+  const auto pure =
+      graph.node(nodes(program, DataNodeKind::Return, "pure").at(0))
+          ->position.body;
+  const auto entry =
+      graph.node(nodes(program, DataNodeKind::Return).at(0))->position.body;
+  check(
+      graph.memoryFootprint(pure) && !graph.memoryFootprint(pure)->unknown &&
+          graph.memoryFootprint(pure)->locations.empty() &&
+          !graph.memoryFootprint(pure)->writes &&
+          graph.memoryFootprint(entry)->unknown,
+      "complete pure body stays separate from its caller's unknown external effects");
+}
+
 int main() {
+  programAndLocalEffects();
+  memoryFootprints();
+  callConnectionIndex();
   constructorReceivers();
   uniqueGlobalStorage();
   entryObjectStorage();

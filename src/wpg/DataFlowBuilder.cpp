@@ -42,7 +42,7 @@ public:
     for (const auto &site : program.calls)
       summarize(site);
     if (program.unknownMemoryEffects)
-      unknown({}, {}, DataGapKind::UnsupportedEffect);
+      programMemory = unknown({}, {}, DataGapKind::ProgramMemorySummary);
     bodies.clear();
     calls.clear();
     incomplete.clear();
@@ -65,12 +65,13 @@ private:
     decltype(facts.gaps)().swap(facts.gaps);
   }
 
-  void unknown(CFGPosition position, CallSiteId site,
-               DataGapKind kind = DataGapKind::UnmappedCall) {
+  DataNodeId unknown(CFGPosition position, CallSiteId site,
+                     DataGapKind kind = DataGapKind::UnmappedCall) {
     const auto node = graph->addNode({position, DataNodeKind::Unknown, 0});
     graph->addGap({position, kind, site});
     memory.push_back({node, NoDataIndex, true, false});
     memory.push_back({node, NoDataIndex, true, true});
+    return node;
   }
 
   void addFunction(const DataFlowInput &input) {
@@ -263,9 +264,10 @@ private:
         if (!unknown.isValid())
           unknown = graph->addNode({{}, DataNodeKind::Unknown, 0});
         region = unknown;
-        graph->addGap({graph->node(access.node)->position,
-                       DataGapKind::UnknownAddress,
-                       {}});
+        if (access.node != programMemory)
+          graph->addGap({graph->node(access.node)->position,
+                         DataGapKind::UnknownAddress,
+                         {}});
       } else {
         auto [found, added] = regions.try_emplace(partition.root(object));
         if (added)
@@ -335,6 +337,7 @@ private:
   };
 
   std::vector<Memory> memory;
+  DataNodeId programMemory;
 };
 } // namespace
 

@@ -40,7 +40,10 @@ enum class DataGapKind : std::uint8_t {
   UnmappedCall,
   UnknownCall,
   ArgumentMismatch,
-  ExternalState
+  ExternalState,
+  // Whole-program MAY summary; local effects remain attached to their bodies.
+  // This is not an extra operation executed inside every function.
+  ProgramMemorySummary
 };
 
 struct DataNode final {
@@ -88,6 +91,13 @@ struct MemoryTargets final {
   bool uniqueStorage = false;
 };
 
+// Direct accesses in one captured body. Callers compose these through the
+// existing call connections. Unknown effects never imply an empty footprint.
+struct MemoryFootprint final {
+  std::vector<DataNodeId> locations;
+  bool unknown = false, writes = false;
+};
+
 // Owned MAY data dependencies, not control dependence or execution semantics.
 // Local nonescaping variables use CFG reaching definitions. Memory partitions
 // conservatively merge overlapping PTA targets and are flow/context
@@ -133,7 +143,10 @@ public:
 
   [[nodiscard]] std::span<const DataEdge> outgoing(DataNodeId id) const;
   [[nodiscard]] std::vector<DataEdge> incoming(DataNodeId id) const;
+  // Only edges for this matched call/return connection, in edges() order.
+  [[nodiscard]] std::vector<DataEdge> callEdges(CallConnectionId id) const;
   [[nodiscard]] MemoryTargets memoryTargets(DataNodeId event, bool write) const;
+  [[nodiscard]] const MemoryFootprint *memoryFootprint(BodyId body) const;
 
 private:
   struct BodyRange {
@@ -145,7 +158,10 @@ private:
   std::vector<DataNode> nodes_;
   std::vector<DataEdge> edges_;
   std::vector<std::size_t> incoming_;
+  std::vector<std::size_t> connections_;
   std::vector<DataGap> gaps_;
+  std::map<BodyId, MemoryFootprint> memory_;
+  void indexMemory();
 };
 
 } // namespace wpgkit
