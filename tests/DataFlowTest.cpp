@@ -585,6 +585,23 @@ void methodReceivers() {
 }
 
 void entryObjectStorage() {
+  const auto conditional = fixture(R"cpp(
+    struct Layout { bool dynamic; long stride; long get() { return stride; } };
+    Layout choose(bool dynamic, long stride) {
+      return dynamic ? Layout{true, 0} : Layout{false, stride};
+    }
+    long entry(bool dynamic, long stride) { return choose(dynamic, stride).get(); }
+  )cpp", {.fieldSensitive = true});
+  const auto receiverNodes = nodes(conditional, DataNodeKind::Receiver);
+  check(!receiverNodes.empty(), "conditional aggregate receiver exists");
+  for (auto receiver : receiverNodes) {
+    const auto storage = conditional.dataFlow->memoryTargets(receiver, false);
+    check(!storage.unknown && !storage.locations.empty(),
+          "conditional aggregate return retains resolved construction storage after AST release");
+  }
+  check(path(*conditional.dataFlow, nodes(conditional, DataNodeKind::Parameter).at(1),
+             nodes(conditional, DataNodeKind::Return).at(0)),
+        "conditional construction carries the input stride to the caller's field read");
   const auto program = fixture(R"cpp(
     struct Base { long extent; long rank() const { return extent; } };
     struct Type : Base { long (*infer)(); };

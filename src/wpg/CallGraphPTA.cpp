@@ -956,6 +956,12 @@ Andersen::Node Engine::addressOf(const clang::Expr *expr, FunctionId caller) {
     return addressOf(materialized->getSubExpr(), caller);
   if (const auto *bound = llvm::dyn_cast<clang::CXXBindTemporaryExpr>(expr))
     return addressOf(bound->getSubExpr(), caller);
+  if (const auto *conditional = llvm::dyn_cast<clang::AbstractConditionalOperator>(expr)) {
+    const auto result = pta_.addNode();
+    pta_.copy(result, addressOf(conditional->getTrueExpr(), caller));
+    pta_.copy(result, addressOf(conditional->getFalseExpr(), caller));
+    return result;
+  }
   if (const auto *cast = llvm::dyn_cast<clang::ExplicitCastExpr>(expr);
       cast && (cast->getCastKind() == clang::CK_ConstructorConversion ||
                cast->getCastKind() == clang::CK_NoOp))
@@ -1002,9 +1008,10 @@ Andersen::Node Engine::addressOf(const clang::Expr *expr, FunctionId caller) {
       deref && deref->getOpcode() == clang::UO_Deref)
     return value(deref->getSubExpr(), caller);
   if (const auto *call = llvm::dyn_cast<clang::CallExpr>(expr))
-    if (const auto *callee = call->getDirectCallee();
-        callee && (callee->getReturnType()->isReferenceType() || call->getType()->isRecordType()))
-      return sites_.at(site(call, caller)).result;
+    if (const auto *callee = call->getDirectCallee()) {
+      if (callee->getReturnType()->isReferenceType()) return sites_.at(site(call, caller)).result;
+      if (call->getType()->isRecordType()) return temporaryRecord(expr, caller);
+    }
   return unknownValue("unsupported pointer reference binding");
 }
 
@@ -1031,6 +1038,8 @@ Andersen::Node Engine::temporaryRecord(const clang::Expr *expr,
   } else if (const auto *list = llvm::dyn_cast<clang::InitListExpr>(expr);
              list && record) {
     initializeFields(address, *record, *list, caller);
+  } else if (const auto *call = llvm::dyn_cast<clang::CallExpr>(expr); call && record) {
+    copyAggregate(address, sites_.at(site(call, caller)).result, *record, expr);
   } else {
     pta_.havoc(address);
     limitations_.insert(metadata_.intern("unsupported temporary record"));
@@ -1259,6 +1268,7 @@ void Engine::invalidatePointer(const clang::Expr *left, const char *reason,
 void Engine::copyAggregate(Andersen::Node destination, Andersen::Node source,
                            const clang::CXXRecordDecl &record,
                            const clang::Expr *expression, bool topLevel) {
+  if (dataCapture_ && topLevel) dataCapture_->beginCopy(expression);
   if (record.isUnion() || record.getNumBases()) {
     pta_.havoc(destination);
     return;

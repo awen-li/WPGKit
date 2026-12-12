@@ -25,6 +25,7 @@ public:
   void variable(const clang::VarDecl *variable);
   void parameters(const clang::FunctionDecl &function);
   void field(std::uint32_t address, const clang::Expr *initializer);
+  void beginCopy(const clang::Expr *expression) { copiedObjects_[expression].clear(); }
   void copyField(std::uint32_t source, std::uint32_t destination,
                  const clang::Expr *expression, bool topLevel);
   [[nodiscard]] std::span<const std::pair<std::uint32_t, std::uint32_t>>
