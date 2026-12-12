@@ -22,7 +22,7 @@ struct Evidence {
   BodyId body;
   std::vector<std::uint32_t> array, borrowed;
   unsigned ordinaryReads = 0, lambdaValues = 0, lambdaReferences = 0,
-           captures = 0;
+           captures = 0, incompleteQueries = 0;
 };
 
 void project(Evidence &e, const ClangDataFlow &data, const clang::Stmt *stmt) {
@@ -34,6 +34,10 @@ void project(Evidence &e, const ClangDataFlow &data, const clang::Stmt *stmt) {
   const auto *expr = llvm::dyn_cast<clang::Expr>(stmt);
   if (!expr)
     return;
+  if (const auto *record = expr->getType()->getAsCXXRecordDecl(); record && !record->getDefinition()) {
+    ++e.incompleteQueries;
+    check(data.objectFields(expr).empty(), "opaque metadata has no aggregate storage projection");
+  }
   const auto access = data.storageAccess(expr);
   if (const auto *member = llvm::dyn_cast<clang::MemberExpr>(expr);
       member && member->isArrow()) {
@@ -81,7 +85,9 @@ void storageProjection() {
   };
   auto ast = clang::tooling::buildASTFromCodeWithArgs(R"cpp(
     struct Slots { long first, second; };
-    long entry(bool choose, unsigned i) {
+    struct Opaque;
+    long entry(bool choose, unsigned i, Opaque &opaque) {
+      (void)opaque;
       Slots x{1, 2}, y{3, 4};
       Slots *p = choose ? &x : &y;
       long before = p->second;
@@ -100,6 +106,7 @@ void storageProjection() {
   ast.reset();
   auto program = session.finalize({"entry"});
   check(static_cast<bool>(program), "finish without AST");
+  check(evidence.incompleteQueries > 0, "incomplete class projection exercised during native extraction");
   check(evidence.ordinaryReads == 2,
         "conditional and reassigned pointer paths");
   check(evidence.lambdaValues == 1 && evidence.lambdaReferences == 1 &&

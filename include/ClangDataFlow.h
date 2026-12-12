@@ -26,7 +26,7 @@ public:
   void parameters(const clang::FunctionDecl &function);
   void field(std::uint32_t address, const clang::Expr *initializer);
   void copyField(std::uint32_t source, std::uint32_t destination,
-                 const clang::Expr *expression);
+                 const clang::Expr *expression, bool topLevel);
   [[nodiscard]] std::span<const std::pair<std::uint32_t, std::uint32_t>>
   copiedFields(const clang::Expr *) const;
   void assignment(const clang::BinaryOperator *assignment);
@@ -70,6 +70,7 @@ public:
     bool reference = false;
   };
 
+  [[nodiscard]] std::vector<std::uint32_t> objectFields(const clang::Expr *) const;
   [[nodiscard]] StorageAccess storageAccess(const clang::Expr *) const;
   // Ordered existing events for an initialized local record. A client must
   // account for recursive frames before treating its cells as unique.
@@ -80,7 +81,6 @@ public:
   [[nodiscard]] std::vector<std::uint32_t> capturedReads() const;
 
 private:
-  std::vector<std::uint32_t> objectFields(const clang::Expr *) const;
   std::uint32_t node(const clang::Stmt *statement);
   void memory(const clang::Expr *expression, std::uint32_t event, bool write);
   void read(const clang::DeclRefExpr *expression, std::uint32_t event);
@@ -103,6 +103,7 @@ private:
   std::map<const clang::Expr *,
            std::vector<std::pair<std::uint32_t, std::uint32_t>>>
       copies_;
+  std::map<const clang::Expr *, std::vector<std::uint32_t>> copiedObjects_;
 };
 
 } // namespace wpgkit

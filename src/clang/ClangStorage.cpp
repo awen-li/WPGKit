@@ -35,25 +35,28 @@ const clang::Expr *addressed(const clang::Expr *expr) {
 std::vector<std::uint32_t>
 ClangDataFlow::objectFields(const clang::Expr *expr) const {
   const auto *decl = storageVariable(expr);
-  if (!decl || !decl->hasLocalStorage() || decl->getType()->isReferenceType() ||
-      decl->getType().isVolatileQualified())
-    return {};
-  const auto *list =
-      llvm::dyn_cast_or_null<clang::InitListExpr>(decl->getInit());
-  if (!list)
-    return {};
-  if (const auto *record = decl->getType()->getAsCXXRecordDecl()) {
-    if (!record->isAggregate() || record->isUnion() || record->getNumBases())
+  if (decl && (!decl->hasLocalStorage() || decl->getType()->isReferenceType() ||
+               decl->getType().isVolatileQualified())) return {};
+  const auto *list = llvm::dyn_cast_or_null<clang::InitListExpr>(decl ? decl->getInit() : expr);
+  const auto type = decl ? decl->getType() : expr->getType();
+  if (const auto *record = type->getAsCXXRecordDecl()) {
+    record = record->getDefinition();
+    if (!record || !record->isAggregate() || record->isUnion() || record->getNumBases())
       return {};
     for (const auto *field : record->fields())
       if (field->getType()->isReferenceType() ||
           field->getType().isVolatileQualified())
         return {};
-  } else if (!decl->getType()->isArrayType()) {
+  } else if (!type->isArrayType()) {
     return {};
+  }
+  if (!list) {
+    const auto copied = copiedObjects_.find(expr);
+    return copied == copiedObjects_.end() ? std::vector<std::uint32_t>{} : copied->second;
   }
   std::vector<std::uint32_t> fields;
   for (const auto *value : list->inits()) {
+    if (llvm::isa<clang::InitListExpr>(value)) return {};
     const auto field = fieldNode(value);
     if (field == NoDataIndex)
       return {};

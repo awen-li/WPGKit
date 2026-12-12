@@ -638,7 +638,7 @@ private:
   bool writePointer(const clang::Expr *left, Andersen::Node source,
                     FunctionId caller, bool refineLocal);
   void copyAggregate(Andersen::Node destination, Andersen::Node source,
-                     const clang::CXXRecordDecl &, const clang::Expr *);
+                     const clang::CXXRecordDecl &, const clang::Expr *, bool topLevel = true);
   void initializeFields(Andersen::Node, const clang::CXXRecordDecl &,
                         const clang::InitListExpr &, FunctionId);
   void initializeAggregate(const clang::VarDecl *decl, FunctionId caller);
@@ -1003,7 +1003,7 @@ Andersen::Node Engine::addressOf(const clang::Expr *expr, FunctionId caller) {
     return value(deref->getSubExpr(), caller);
   if (const auto *call = llvm::dyn_cast<clang::CallExpr>(expr))
     if (const auto *callee = call->getDirectCallee();
-        callee && callee->getReturnType()->isReferenceType())
+        callee && (callee->getReturnType()->isReferenceType() || call->getType()->isRecordType()))
       return sites_.at(site(call, caller)).result;
   return unknownValue("unsupported pointer reference binding");
 }
@@ -1258,7 +1258,7 @@ void Engine::invalidatePointer(const clang::Expr *left, const char *reason,
 
 void Engine::copyAggregate(Andersen::Node destination, Andersen::Node source,
                            const clang::CXXRecordDecl &record,
-                           const clang::Expr *expression) {
+                           const clang::Expr *expression, bool topLevel) {
   if (record.isUnion() || record.getNumBases()) {
     pta_.havoc(destination);
     return;
@@ -1267,9 +1267,9 @@ void Engine::copyAggregate(Andersen::Node destination, Andersen::Node source,
     const auto to = pta_.project(destination, nodeFor(field));
     const auto from = pta_.project(source, nodeFor(field));
     if (dataCapture_)
-      dataCapture_->copyField(from, to, expression);
+      dataCapture_->copyField(from, to, expression, topLevel);
     if (const auto *nested = field->getType()->getAsCXXRecordDecl()) {
-      copyAggregate(to, from, *nested, expression);
+      copyAggregate(to, from, *nested, expression, false);
       continue;
     }
     if (field->getType()->isPointerType() ||
@@ -1378,6 +1378,15 @@ void Engine::initializeAggregate(const clang::VarDecl *decl,
     copyAggregate(base, addressOf(copy->getArg(0), caller), *record, copy);
     return;
   }
+  if (!list && decl->hasInit()) {
+    const auto *initial = decl->getInit()->IgnoreImplicit()->IgnoreCasts()->IgnoreImplicit();
+    if (llvm::isa<clang::CallExpr>(initial) && !initial->isGLValue()) {
+      const auto base = pta_.addNode();
+      pta_.address(base, nodeFor(decl));
+      copyAggregate(base, addressOf(initial, caller), *record, initial);
+      return;
+    }
+  }
   if (!list) {
     if (!caller.isValid() && decl->hasInit())
       for (const auto *field : record->fields())
@@ -1470,7 +1479,7 @@ std::size_t Engine::site(const clang::Expr *expr,
   siteFact.location = callLocation(sources, expr->getExprLoc(), metadata_);
   siteFact.result = pta_.addNode();
   siteFact.returnsPointer =
-      expr->getType()->isPointerType() ||
+      expr->getType()->isPointerType() || expr->getType()->isRecordType() ||
       (callee && callee->getReturnType()->isReferenceType());
   // Capture format candidates before indirect targets are known. Six bits
   // distinguish output-only, count writes, dynamic and unsupported formats.
@@ -2102,9 +2111,9 @@ bool Engine::Body::VisitReturnStmt(clang::ReturnStmt *stmt) {
       (void)engine_.temporaryRecord(value, function_);
   if (const auto *result = stmt->getRetValue();
       result &&
-      (result->getType()->isPointerType() || type->isReferenceType())) {
+      (result->getType()->isPointerType() || type->isReferenceType() || type->isRecordType())) {
     engine_.pta_.copy(engine_.returnNode(function_),
-                      type->isReferenceType()
+                      (type->isReferenceType() || type->isRecordType())
                           ? engine_.addressOf(result, function_)
                           : engine_.value(result, function_));
   }

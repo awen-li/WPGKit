@@ -363,6 +363,15 @@ void fieldsAndModels() {
   }
   check(returnedCells.size() == 2,
         "direct aggregate return allocates distinct owned field cells");
+  for (const auto *body : {"return capture(a).x;",
+                           "auto first=capture(a); return first.x;",
+                           "auto first=capture(a); auto second=first; second.x=9; return first.x;"}) {
+    const auto source = std::string{"struct S{int x,y;}; S capture(int a){return S{a,a+1};} int entry(int a){"} + body + "}";
+    const auto copied = fixture(source.c_str(), {true});
+    check(path(*copied.dataFlow, nodes(copied, DataNodeKind::Parameter).at(0),
+               nodes(copied, DataNodeKind::Return).at(0)),
+          "returned aggregate fields retain interprocedural dependencies after AST release");
+  }
   const auto model = fixture(
       "namespace std {template<class T> T&& move(T &x){return static_cast<T&&>(x);}}"
       "int entry(int x){int y=std::move(x); return y;}");
