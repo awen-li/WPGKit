@@ -2097,9 +2097,9 @@ bool Engine::Body::VisitReturnStmt(clang::ReturnStmt *stmt) {
   // A prvalue constructed directly into the return object still has storage.
   if (const auto *result = stmt->getRetValue(); result &&
       result->getType()->isRecordType() && !result->isGLValue())
-    if (const auto *constructed = llvm::dyn_cast<clang::CXXConstructExpr>(
-            result->IgnoreImplicit()->IgnoreCasts()->IgnoreImplicit()))
-      (void)engine_.temporaryRecord(constructed, function_);
+    if (const auto *value = result->IgnoreImplicit()->IgnoreCasts()->IgnoreImplicit();
+        llvm::isa<clang::CXXConstructExpr, clang::InitListExpr>(value))
+      (void)engine_.temporaryRecord(value, function_);
   if (const auto *result = stmt->getRetValue();
       result &&
       (result->getType()->isPointerType() || type->isReferenceType())) {

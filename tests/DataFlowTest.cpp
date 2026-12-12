@@ -353,6 +353,16 @@ void fieldsAndModels() {
              nodes(aggregate, DataNodeKind::Parameter).at(0),
              nodes(aggregate, DataNodeKind::Return).at(0)),
         "aggregate initializers retain scalar field definitions");
+  const auto returned = fixture(
+      "struct S{int x,y;}; S entry(int a){return S{a,a+1};}", {true});
+  std::set<DataNodeId> returnedCells;
+  for (auto node : nodes(returned, DataNodeKind::Definition)) {
+    const auto access = returned.dataFlow->memoryTargets(node, true);
+    if (access.exact && !access.unknown)
+      returnedCells.insert(access.locations.begin(), access.locations.end());
+  }
+  check(returnedCells.size() == 2,
+        "direct aggregate return allocates distinct owned field cells");
   const auto model = fixture(
       "namespace std {template<class T> T&& move(T &x){return static_cast<T&&>(x);}}"
       "int entry(int x){int y=std::move(x); return y;}");
