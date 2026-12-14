@@ -76,7 +76,7 @@ set_tests_properties(wpgkit.files wpgkit.empty_external_models_inputs
 
 add_executable(wpgkit_construction_test ProgramConstructionTest.cpp)
 target_link_libraries(wpgkit_construction_test PRIVATE WPGKit::Analysis)
-foreach(case chain callback boundaries conflicts overloads inventory modeled_body symbol_requests selection)
+foreach(case chain callback boundaries conflicts overloads inventory modeled_body symbol_requests selection projection)
   add_test(NAME wpgkit.construction_${case}
     COMMAND wpgkit_construction_test "${CMAKE_CURRENT_BINARY_DIR}/construction-${case}"
       "${LLVM_TOOLS_BINARY_DIR}/clang" ${case})
@@ -90,3 +90,9 @@ foreach(count 0 8 32)
   set_tests_properties(wpgkit.construction_scaling_${count} PROPERTIES TIMEOUT 180
     ENVIRONMENT "TMPDIR=${_wpgkit_tmp};TMP=${_wpgkit_tmp};TEMP=${_wpgkit_tmp}")
 endforeach()
+
+wpgkit_test(pointer_projection PointerProjectionTest.cpp)
+add_executable(wpgkit_pointer_projection_benchmark PointerProjectionBenchmark.cpp)
+target_link_libraries(wpgkit_pointer_projection_benchmark PRIVATE WPGKit::Analysis)
+add_executable(wpgkit_pointer_projection_legacy PointerProjectionLegacy.cpp)
+target_link_libraries(wpgkit_pointer_projection_legacy PRIVATE WPGKit::Analysis)

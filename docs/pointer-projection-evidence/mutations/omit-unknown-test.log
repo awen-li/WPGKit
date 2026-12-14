@@ -1,0 +1,4 @@
+input.cc:1:31: warning: address of stack memory associated with local variable 'a' returned [-Wreturn-stack-address]
+    1 | int *entry() { int a; return &a; }
+      |                               ^
+known plus unknown preserved

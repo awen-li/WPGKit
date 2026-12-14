@@ -14,12 +14,15 @@ struct DataFlowInput final {
 class DataFlowBuilder final {
 public:
   // Borrow inputs only during construction. The returned graph owns all records
-  // and retains neither the solver nor a copy of its points-to relation.
-  // consume releases input records as each construction stage finishes.
+  // and retains no solver. Optional finalized value evidence is an owned
+  // projection. consume releases input records as each construction stage
+  // finishes.
   static std::shared_ptr<const DataFlowGraph>
   build(const CallGraphResult &program,
         std::span<const DataFlowInput> functions, const Andersen &pta,
-        bool consume = false);
+        bool consume = false, bool retainPointerTargets = false,
+        std::span<const std::uint32_t> functionObjects = {},
+        Profiler *profiler = nullptr);
 };
 
 } // namespace wpgkit

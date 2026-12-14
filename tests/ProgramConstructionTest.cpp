@@ -606,6 +606,34 @@ void selection(Fixture &f) {
         "ambiguous compilation command");
 }
 
+void projectionQualification(Fixture &f) {
+  f.unit("a.c", "int object; int *entry(void) { return &object; }\n");
+  f.unit("unused.c", "void unused(void) {}\n");
+  f.database();
+  auto inventory = f.scan();
+  auto request = selective();
+  request.options.retainPointerTargets = true;
+  auto selected = take(ProgramConstruction::analyze(inventory, request));
+  request.mode = ConstructionMode::WholeProgram;
+  auto whole = take(ProgramConstruction::analyze(inventory, request));
+  for (const auto *snapshot : {&selected, &whole}) {
+    bool checked = false;
+    const auto &g = *snapshot->graph;
+    for (std::size_t i = 0; i < g.dataFlow->nodes().size(); ++i) {
+      if (g.dataFlow->nodes()[i].kind != DataNodeKind::Return)
+        continue;
+      const auto p = g.pointerTargets(DataNodeId{i + 1});
+      check(p.targets.size() == 1,
+            "retained candidate after final scope annotation");
+      check(p.status == (snapshot == &selected ? PointerEvidence::Partial
+                                               : PointerEvidence::Complete),
+            "public result incorporates late construction limitations");
+      checked = true;
+    }
+    check(checked, "return queried in constructed snapshot");
+  }
+}
+
 void printProfile(const char *mode, const Profiler &p, std::size_t irrelevant,
                   std::size_t loaded = 0) {
   for (const auto &s : p.statistics())
@@ -652,7 +680,9 @@ int main(int argc, char **argv) {
     return 2;
   Fixture fixture(fs::absolute(argv[1]), argv[2]);
   const std::string test = argv[3];
-  if (test == "selection")
+  if (test == "projection")
+    projectionQualification(fixture);
+  else if (test == "selection")
     selection(fixture);
   else if (test == "chain")
     chain(fixture);

@@ -1,0 +1,20 @@
+Internal ctest changing into directory: /work/WPGKit/.work-tmp/projection-debug
+Test project /work/WPGKit/.work-tmp/projection-debug
+    Start 31: wpgkit.installed_clients
+    Start  6: wpgkit.data_flow
+1/7 Test  #6: wpgkit.data_flow .................   Passed    0.07 sec
+    Start 21: wpgkit.pointer_completeness
+2/7 Test #21: wpgkit.pointer_completeness ......   Passed    0.07 sec
+    Start  8: wpgkit.memory_access_mixed
+3/7 Test  #8: wpgkit.memory_access_mixed .......   Passed    0.06 sec
+    Start 45: wpgkit.pointer_projection
+4/7 Test #45: wpgkit.pointer_projection ........   Passed    0.04 sec
+    Start 41: wpgkit.construction_projection
+5/7 Test #41: wpgkit.construction_projection ...   Passed    0.02 sec
+    Start  9: wpgkit.memory_access_partition
+6/7 Test  #9: wpgkit.memory_access_partition ...   Passed    0.02 sec
+7/7 Test #31: wpgkit.installed_clients .........   Passed    1.11 sec
+
+100% tests passed, 0 tests failed out of 7
+
+Total Test time (real) =   1.11 sec

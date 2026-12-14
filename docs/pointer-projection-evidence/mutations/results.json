@@ -1,0 +1,35 @@
+{
+  "source_sha256": "bc247b24b62f33833dd2a3f39e24e6b6c4b2091cb8aa927590702521db996d3a",
+  "mutations": [
+    {
+      "name": "omit-result-scope",
+      "build": 0,
+      "exit_code": 1,
+      "detected": true
+    },
+    {
+      "name": "omit-unknown",
+      "build": 0,
+      "exit_code": 1,
+      "detected": true
+    },
+    {
+      "name": "function-as-storage",
+      "build": 0,
+      "exit_code": 1,
+      "detected": true
+    },
+    {
+      "name": "invent-uniqueness",
+      "build": 0,
+      "exit_code": 1,
+      "detected": true
+    }
+  ],
+  "restored": {
+    "name": "restored",
+    "build": 0,
+    "exit_code": 0,
+    "detected": false
+  }
+}

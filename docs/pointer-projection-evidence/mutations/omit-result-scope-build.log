@@ -1,0 +1,5 @@
+[1/5] Building CXX object CMakeFiles/wpgkit_objects.dir/src/wpg/PointerProjection.cpp.o
+[2/5] Linking CXX shared library libwpgkit.so.0.1.0
+[3/5] Creating library symlink libwpgkit.so.0 libwpgkit.so
+[4/5] Building CXX object tests/CMakeFiles/wpgkit_pointer_projection_test.dir/PointerProjectionTest.cpp.o
+[5/5] Linking CXX executable tests/wpgkit_pointer_projection_test

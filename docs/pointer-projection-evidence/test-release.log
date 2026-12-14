@@ -1,0 +1,96 @@
+Internal ctest changing into directory: /work/WPGKit/.work-tmp/projection-release-ninja
+Test project /work/WPGKit/.work-tmp/projection-release-ninja
+      Start 31: wpgkit.installed_clients
+      Start 17: wpgkit.function_object_model
+      Start 15: wpgkit.external_modules
+      Start 25: wpgkit.external_refinement
+ 1/45 Test #31: wpgkit.installed_clients ..............   Passed    0.90 sec
+      Start 26: wpgkit.runtime_summary
+ 2/45 Test #25: wpgkit.external_refinement ............   Passed    1.11 sec
+      Start 19: wpgkit.native_library_model
+ 3/45 Test #15: wpgkit.external_modules ...............   Passed    1.17 sec
+      Start 18: wpgkit.external_pointer_summary
+ 4/45 Test #26: wpgkit.runtime_summary ................   Passed    0.70 sec
+      Start 30: wpgkit.link_map
+ 5/45 Test #19: wpgkit.native_library_model ...........   Passed    0.67 sec
+      Start 12: wpgkit.call_graph_pta
+ 6/45 Test #18: wpgkit.external_pointer_summary .......   Passed    0.61 sec
+      Start  1: wpgkit.profiling
+ 7/45 Test  #1: wpgkit.profiling ......................   Passed    0.12 sec
+      Start 27: wpgkit.fprintf_model
+ 8/45 Test #12: wpgkit.call_graph_pta .................   Passed    0.21 sec
+      Start 28: wpgkit.files
+ 9/45 Test #27: wpgkit.fprintf_model ..................   Passed    0.11 sec
+      Start 29: wpgkit.empty_external_models_inputs
+10/45 Test #28: wpgkit.files ..........................   Passed    0.10 sec
+      Start 44: wpgkit.construction_scaling_32
+11/45 Test #29: wpgkit.empty_external_models_inputs ...   Passed    0.10 sec
+      Start 13: wpgkit.incremental_cgpta
+12/45 Test #44: wpgkit.construction_scaling_32 ........   Passed    0.07 sec
+      Start  6: wpgkit.data_flow
+13/45 Test #13: wpgkit.incremental_cgpta ..............   Passed    0.06 sec
+      Start  3: wpgkit.andersen
+14/45 Test #30: wpgkit.link_map .......................   Passed    0.60 sec
+      Start 38: wpgkit.construction_modeled_body
+15/45 Test  #6: wpgkit.data_flow ......................   Passed    0.04 sec
+      Start 21: wpgkit.pointer_completeness
+16/45 Test  #3: wpgkit.andersen .......................   Passed    0.04 sec
+      Start  8: wpgkit.memory_access_mixed
+17/45 Test #38: wpgkit.construction_modeled_body ......   Passed    0.04 sec
+      Start 11: wpgkit.cfg_pointer_flow
+18/45 Test #21: wpgkit.pointer_completeness ...........   Passed    0.04 sec
+      Start 32: wpgkit.construction_chain
+19/45 Test  #8: wpgkit.memory_access_mixed ............   Passed    0.03 sec
+      Start 43: wpgkit.construction_scaling_8
+20/45 Test #11: wpgkit.cfg_pointer_flow ...............   Passed    0.04 sec
+      Start 45: wpgkit.pointer_projection
+21/45 Test #32: wpgkit.construction_chain .............   Passed    0.03 sec
+      Start 33: wpgkit.construction_callback
+22/45 Test #43: wpgkit.construction_scaling_8 .........   Passed    0.03 sec
+      Start 36: wpgkit.construction_overloads
+23/45 Test #45: wpgkit.pointer_projection .............   Passed    0.03 sec
+      Start 20: wpgkit.scalar_lifetime
+24/45 Test #36: wpgkit.construction_overloads .........   Passed    0.02 sec
+      Start 22: wpgkit.record_argument
+25/45 Test #33: wpgkit.construction_callback ..........   Passed    0.03 sec
+      Start 37: wpgkit.construction_inventory
+26/45 Test #22: wpgkit.record_argument ................   Passed    0.02 sec
+      Start 34: wpgkit.construction_boundaries
+27/45 Test #37: wpgkit.construction_inventory .........   Passed    0.02 sec
+      Start 35: wpgkit.construction_conflicts
+28/45 Test #20: wpgkit.scalar_lifetime ................   Passed    0.03 sec
+      Start 14: wpgkit.root_selection
+29/45 Test #34: wpgkit.construction_boundaries ........   Passed    0.02 sec
+      Start 16: wpgkit.empty_external_models
+30/45 Test #14: wpgkit.root_selection .................   Passed    0.02 sec
+      Start 42: wpgkit.construction_scaling_0
+31/45 Test #35: wpgkit.construction_conflicts .........   Passed    0.02 sec
+      Start 39: wpgkit.construction_symbol_requests
+32/45 Test #16: wpgkit.empty_external_models ..........   Passed    0.02 sec
+      Start  5: wpgkit.inter_cfg
+33/45 Test #42: wpgkit.construction_scaling_0 .........   Passed    0.02 sec
+      Start 41: wpgkit.construction_projection
+34/45 Test #39: wpgkit.construction_symbol_requests ...   Passed    0.02 sec
+      Start  9: wpgkit.memory_access_partition
+35/45 Test  #5: wpgkit.inter_cfg ......................   Passed    0.02 sec
+      Start 40: wpgkit.construction_selection
+36/45 Test #17: wpgkit.function_object_model ..........   Passed    2.39 sec
+      Start 24: wpgkit.decomposition
+37/45 Test  #9: wpgkit.memory_access_partition ........   Passed    0.02 sec
+      Start 23: wpgkit.range_for
+38/45 Test #40: wpgkit.construction_selection .........   Passed    0.01 sec
+      Start  4: wpgkit.owned_cfg
+39/45 Test #41: wpgkit.construction_projection ........   Passed    0.02 sec
+      Start 10: wpgkit.storage_projection
+40/45 Test #24: wpgkit.decomposition ..................   Passed    0.02 sec
+      Start  7: wpgkit.graph_access
+41/45 Test  #4: wpgkit.owned_cfg ......................   Passed    0.01 sec
+      Start  2: wpgkit.graph_metadata
+42/45 Test #23: wpgkit.range_for ......................   Passed    0.01 sec
+43/45 Test #10: wpgkit.storage_projection .............   Passed    0.01 sec
+44/45 Test  #7: wpgkit.graph_access ...................   Passed    0.01 sec
+45/45 Test  #2: wpgkit.graph_metadata .................   Passed    0.01 sec
+
+100% tests passed, 0 tests failed out of 45
+
+Total Test time (real) =   2.42 sec

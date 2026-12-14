@@ -1,5 +1,7 @@
 #include "DataFlowBuilder.h"
 #include "InterCFG.h"
+#include "PointerProjection.h"
+#include "Profiling.h"
 #include <algorithm>
 #include <numeric>
 #include <stdexcept>
@@ -9,8 +11,10 @@ namespace {
 
 class Builder final {
 public:
-  Builder(const CallGraphResult &program, const Andersen &pta)
-      : program(program), pta(pta) {}
+  Builder(const CallGraphResult &program, const Andersen &pta, bool retain,
+          std::span<const std::uint32_t> functions, Profiler *profiler)
+      : program(program), pta(pta), retain(retain && program.finalized),
+        functionObjects(functions), profiler(profiler) {}
 
   std::shared_ptr<const DataFlowGraph>
   build(std::span<const DataFlowInput> functions, bool consume) {
@@ -52,6 +56,11 @@ public:
           *input.facts = {};
     connectMemory();
     std::vector<Memory>().swap(memory);
+    if (retain) {
+      Profiler::Scope phase(profiler, "pointer_projection");
+      PointerProjectionBuilder::build(*graph, pta, std::move(associations),
+                                      std::move(objectNodes), functionObjects);
+    }
     graph->prepare();
     return graph;
   }
@@ -86,6 +95,11 @@ private:
     const auto base = graph->nodes().size() + 1;
     bodies.emplace(input.body, Body{&facts, base});
     graph->addBody(input.body, facts.nodes);
+    if (retain)
+      for (const auto &value : facts.pointerValues)
+        if (value.data < facts.nodes.size())
+          associations.push_back({DataNodeId{base + value.data}, value.pointer,
+                                  value.unsupported});
     for (const auto &[source, target] : facts.values)
       graph->addEdge(DataNodeId{base + source}, DataNodeId{base + target},
                      DataEdgeKind::Value);
@@ -274,6 +288,8 @@ private:
                !partition.summaries.contains(partition.root(object)) &&
                    pta.uniqueStorage(object)});
         region = found->second;
+        if (retain && !partition.summaries.contains(partition.root(object)))
+          objectNodes.try_emplace(object, region);
         if (pta.fieldSensitive() &&
             (!access.indirect ||
              partition.singletonPointers.contains(access.pointer))) {
@@ -287,6 +303,8 @@ private:
             if (cell->second != region)
               graph->addEdge(region, cell->second, DataEdgeKind::Location);
           }
+          if (retain)
+            objectNodes.insert_or_assign(object, cell->second);
           graph->addEdge(access.write ? access.node : cell->second,
                          access.write ? cell->second : access.node,
                          DataEdgeKind::Location);
@@ -335,14 +353,20 @@ private:
   };
 
   std::vector<Memory> memory;
+  bool retain;
+  std::span<const std::uint32_t> functionObjects;
+  Profiler *profiler;
+  std::vector<PointerAssociation> associations;
+  std::map<std::uint32_t, DataNodeId> objectNodes;
 };
 } // namespace
 
-std::shared_ptr<const DataFlowGraph>
-DataFlowBuilder::build(const CallGraphResult &program,
-                       std::span<const DataFlowInput> functions,
-                       const Andersen &pta, bool consume) {
-  return Builder(program, pta).build(functions, consume);
+std::shared_ptr<const DataFlowGraph> DataFlowBuilder::build(
+    const CallGraphResult &program, std::span<const DataFlowInput> functions,
+    const Andersen &pta, bool consume, bool retain,
+    std::span<const std::uint32_t> functionObjects, Profiler *profiler) {
+  return Builder(program, pta, retain, functionObjects, profiler)
+      .build(functions, consume);
 }
 
 } // namespace wpgkit

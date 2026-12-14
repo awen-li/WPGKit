@@ -1,6 +1,7 @@
 #pragma once
 
 #include "AnalysisOptions.h"
+#include "DataFlowGraph.h"
 #include "CapturedCFG.h"
 #include "FunctionCFG.h"
 #include "GraphIds.h"
@@ -122,6 +123,9 @@ struct CallGraphResult {
   // This only checks the supplied units. It does not prove that they contain
   // every object linked into a program or that external code is modeled.
   bool closedWithinInputs() const;
+  // IDs belong to this result's DFG. Invalid IDs throw std::out_of_range;
+  // foreign in-range numeric IDs cannot be detected. No access/alias guarantee.
+  PointerTargets pointerTargets(DataNodeId value) const;
 };
 
 // Extracts owned CFGs and CG/PTA facts from one AST at a time. The caller may

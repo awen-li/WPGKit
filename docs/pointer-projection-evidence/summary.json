@@ -1,0 +1,3105 @@
+{
+  "runs": 216,
+  "measured_runs": 180,
+  "warmup_runs": 36,
+  "paired_equivalence_checks": 108,
+  "failures": 0,
+  "summary": [
+    {
+      "family": "chain",
+      "n": 64,
+      "mode": "off",
+      "repetitions": 5,
+      "elapsed_ns": {
+        "median": 2546653,
+        "min": 2473743,
+        "max": 2977146
+      },
+      "peak_rss_kib": {
+        "median": 76288,
+        "min": 76032,
+        "max": 76544
+      },
+      "projection_capacity_bytes": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "added_node_bytes": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "graph_node_capacity_bytes": {
+        "median": 23440,
+        "min": 23440,
+        "max": 23440
+      },
+      "V": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "P": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "T": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "O": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "fact_extraction_ns": {
+        "median": 427299,
+        "min": 409558,
+        "max": 638173
+      },
+      "cg_pta_ns": {
+        "median": 55656,
+        "min": 51200,
+        "max": 76340
+      },
+      "dfg_ns": {
+        "median": 35118,
+        "min": 32855,
+        "max": 38716
+      },
+      "pointer_projection_ns": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "dfg_without_projection_ns": {
+        "median": 35118,
+        "min": 32855,
+        "max": 38716
+      },
+      "per_query_lookup_ns": {
+        "median": 2.924952380952381,
+        "min": 2.880857142857143,
+        "max": 2.926285714285714
+      },
+      "per_query_enumeration_ns": {
+        "median": 2.9549523809523808,
+        "min": 2.8762857142857143,
+        "max": 3.309047619047619
+      }
+    },
+    {
+      "family": "chain",
+      "n": 64,
+      "mode": "on",
+      "repetitions": 5,
+      "elapsed_ns": {
+        "median": 2907319,
+        "min": 2703652,
+        "max": 4599734
+      },
+      "peak_rss_kib": {
+        "median": 76288,
+        "min": 75264,
+        "max": 77056
+      },
+      "projection_capacity_bytes": {
+        "median": 16464,
+        "min": 16464,
+        "max": 16464
+      },
+      "added_node_bytes": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "graph_node_capacity_bytes": {
+        "median": 23440,
+        "min": 23440,
+        "max": 23440
+      },
+      "V": {
+        "median": 260,
+        "min": 260,
+        "max": 260
+      },
+      "P": {
+        "median": 67,
+        "min": 67,
+        "max": 67
+      },
+      "T": {
+        "median": 66,
+        "min": 66,
+        "max": 66
+      },
+      "O": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "fact_extraction_ns": {
+        "median": 448048,
+        "min": 439122,
+        "max": 726872
+      },
+      "cg_pta_ns": {
+        "median": 56222,
+        "min": 52817,
+        "max": 75498
+      },
+      "dfg_ns": {
+        "median": 60065,
+        "min": 59448,
+        "max": 87984
+      },
+      "pointer_projection_ns": {
+        "median": 23233,
+        "min": 22645,
+        "max": 34955
+      },
+      "dfg_without_projection_ns": {
+        "median": 37007,
+        "min": 35889,
+        "max": 53029
+      },
+      "per_query_lookup_ns": {
+        "median": 15.062285714285714,
+        "min": 14.695333333333334,
+        "max": 44.09057142857143
+      },
+      "per_query_enumeration_ns": {
+        "median": 15.397238095238095,
+        "min": 14.893904761904762,
+        "max": 43.95390476190476
+      }
+    },
+    {
+      "family": "chain",
+      "n": 256,
+      "mode": "off",
+      "repetitions": 5,
+      "elapsed_ns": {
+        "median": 4851657,
+        "min": 4786751,
+        "max": 5049003
+      },
+      "peak_rss_kib": {
+        "median": 76800,
+        "min": 76800,
+        "max": 77056
+      },
+      "projection_capacity_bytes": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "added_node_bytes": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "graph_node_capacity_bytes": {
+        "median": 92560,
+        "min": 92560,
+        "max": 92560
+      },
+      "V": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "P": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "T": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "O": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "fact_extraction_ns": {
+        "median": 1273782,
+        "min": 1241890,
+        "max": 1292373
+      },
+      "cg_pta_ns": {
+        "median": 131687,
+        "min": 125707,
+        "max": 133835
+      },
+      "dfg_ns": {
+        "median": 119909,
+        "min": 115424,
+        "max": 120312
+      },
+      "pointer_projection_ns": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "dfg_without_projection_ns": {
+        "median": 119909,
+        "min": 115424,
+        "max": 120312
+      },
+      "per_query_lookup_ns": {
+        "median": 2.9246666666666665,
+        "min": 2.915142857142857,
+        "max": 2.9521904761904763
+      },
+      "per_query_enumeration_ns": {
+        "median": 2.952,
+        "min": 2.892190476190476,
+        "max": 3.27
+      }
+    },
+    {
+      "family": "chain",
+      "n": 256,
+      "mode": "on",
+      "repetitions": 5,
+      "elapsed_ns": {
+        "median": 5065363,
+        "min": 4728512,
+        "max": 7445198
+      },
+      "peak_rss_kib": {
+        "median": 76800,
+        "min": 76544,
+        "max": 77312
+      },
+      "projection_capacity_bytes": {
+        "median": 65616,
+        "min": 65616,
+        "max": 65616
+      },
+      "added_node_bytes": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "graph_node_capacity_bytes": {
+        "median": 92560,
+        "min": 92560,
+        "max": 92560
+      },
+      "V": {
+        "median": 1028,
+        "min": 1028,
+        "max": 1028
+      },
+      "P": {
+        "median": 259,
+        "min": 259,
+        "max": 259
+      },
+      "T": {
+        "median": 258,
+        "min": 258,
+        "max": 258
+      },
+      "O": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "fact_extraction_ns": {
+        "median": 1302182,
+        "min": 1249804,
+        "max": 1311955
+      },
+      "cg_pta_ns": {
+        "median": 128939,
+        "min": 119003,
+        "max": 143267
+      },
+      "dfg_ns": {
+        "median": 206926,
+        "min": 198738,
+        "max": 209778
+      },
+      "pointer_projection_ns": {
+        "median": 79222,
+        "min": 77131,
+        "max": 81785
+      },
+      "dfg_without_projection_ns": {
+        "median": 127329,
+        "min": 121607,
+        "max": 127993
+      },
+      "per_query_lookup_ns": {
+        "median": 41.513238095238094,
+        "min": 37.150285714285715,
+        "max": 46.061142857142855
+      },
+      "per_query_enumeration_ns": {
+        "median": 38.081428571428575,
+        "min": 36.92666666666667,
+        "max": 43.65314285714286
+      }
+    },
+    {
+      "family": "chain",
+      "n": 1024,
+      "mode": "off",
+      "repetitions": 5,
+      "elapsed_ns": {
+        "median": 13962202,
+        "min": 13840178,
+        "max": 14283793
+      },
+      "peak_rss_kib": {
+        "median": 80128,
+        "min": 79852,
+        "max": 80128
+      },
+      "projection_capacity_bytes": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "added_node_bytes": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "graph_node_capacity_bytes": {
+        "median": 369040,
+        "min": 369040,
+        "max": 369040
+      },
+      "V": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "P": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "T": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "O": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "fact_extraction_ns": {
+        "median": 4915774,
+        "min": 4871815,
+        "max": 5262080
+      },
+      "cg_pta_ns": {
+        "median": 456005,
+        "min": 433138,
+        "max": 463730
+      },
+      "dfg_ns": {
+        "median": 532961,
+        "min": 522298,
+        "max": 534648
+      },
+      "pointer_projection_ns": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "dfg_without_projection_ns": {
+        "median": 532961,
+        "min": 522298,
+        "max": 534648
+      },
+      "per_query_lookup_ns": {
+        "median": 2.9526666666666666,
+        "min": 2.951238095238095,
+        "max": 3.109142857142857
+      },
+      "per_query_enumeration_ns": {
+        "median": 2.9641904761904763,
+        "min": 2.951904761904762,
+        "max": 3.186095238095238
+      }
+    },
+    {
+      "family": "chain",
+      "n": 1024,
+      "mode": "on",
+      "repetitions": 5,
+      "elapsed_ns": {
+        "median": 14476538,
+        "min": 14222003,
+        "max": 14514884
+      },
+      "peak_rss_kib": {
+        "median": 79616,
+        "min": 79104,
+        "max": 80128
+      },
+      "projection_capacity_bytes": {
+        "median": 262224,
+        "min": 262224,
+        "max": 262224
+      },
+      "added_node_bytes": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "graph_node_capacity_bytes": {
+        "median": 369040,
+        "min": 369040,
+        "max": 369040
+      },
+      "V": {
+        "median": 4100,
+        "min": 4100,
+        "max": 4100
+      },
+      "P": {
+        "median": 1027,
+        "min": 1027,
+        "max": 1027
+      },
+      "T": {
+        "median": 1026,
+        "min": 1026,
+        "max": 1026
+      },
+      "O": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "fact_extraction_ns": {
+        "median": 4957038,
+        "min": 4931059,
+        "max": 5039484
+      },
+      "cg_pta_ns": {
+        "median": 452755,
+        "min": 449707,
+        "max": 461948
+      },
+      "dfg_ns": {
+        "median": 887552,
+        "min": 881831,
+        "max": 896333
+      },
+      "pointer_projection_ns": {
+        "median": 337452,
+        "min": 336184,
+        "max": 340503
+      },
+      "dfg_without_projection_ns": {
+        "median": 550100,
+        "min": 544681,
+        "max": 558076
+      },
+      "per_query_lookup_ns": {
+        "median": 241.50961904761905,
+        "min": 241.24057142857143,
+        "max": 242.38733333333334
+      },
+      "per_query_enumeration_ns": {
+        "median": 242.11990476190476,
+        "min": 241.85828571428573,
+        "max": 243.89
+      }
+    },
+    {
+      "family": "dense",
+      "n": 16,
+      "mode": "off",
+      "repetitions": 5,
+      "elapsed_ns": {
+        "median": 2513880,
+        "min": 2304200,
+        "max": 2825575
+      },
+      "peak_rss_kib": {
+        "median": 76288,
+        "min": 76032,
+        "max": 76544
+      },
+      "projection_capacity_bytes": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "added_node_bytes": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "graph_node_capacity_bytes": {
+        "median": 11040,
+        "min": 11040,
+        "max": 11040
+      },
+      "V": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "P": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "T": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "O": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "fact_extraction_ns": {
+        "median": 311225,
+        "min": 305286,
+        "max": 314264
+      },
+      "cg_pta_ns": {
+        "median": 39483,
+        "min": 38719,
+        "max": 40907
+      },
+      "dfg_ns": {
+        "median": 23185,
+        "min": 22928,
+        "max": 24313
+      },
+      "pointer_projection_ns": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "dfg_without_projection_ns": {
+        "median": 23185,
+        "min": 22928,
+        "max": 24313
+      },
+      "per_query_lookup_ns": {
+        "median": 2.744428571428571,
+        "min": 2.7309285714285716,
+        "max": 3.021357142857143
+      },
+      "per_query_enumeration_ns": {
+        "median": 2.789,
+        "min": 2.7815714285714286,
+        "max": 2.7937857142857143
+      }
+    },
+    {
+      "family": "dense",
+      "n": 16,
+      "mode": "on",
+      "repetitions": 5,
+      "elapsed_ns": {
+        "median": 2384788,
+        "min": 2259436,
+        "max": 2564200
+      },
+      "peak_rss_kib": {
+        "median": 76032,
+        "min": 75776,
+        "max": 76800
+      },
+      "projection_capacity_bytes": {
+        "median": 10320,
+        "min": 10320,
+        "max": 10320
+      },
+      "added_node_bytes": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "graph_node_capacity_bytes": {
+        "median": 11040,
+        "min": 11040,
+        "max": 11040
+      },
+      "V": {
+        "median": 115,
+        "min": 115,
+        "max": 115
+      },
+      "P": {
+        "median": 65,
+        "min": 65,
+        "max": 65
+      },
+      "T": {
+        "median": 439,
+        "min": 439,
+        "max": 439
+      },
+      "O": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "fact_extraction_ns": {
+        "median": 311713,
+        "min": 298524,
+        "max": 320774
+      },
+      "cg_pta_ns": {
+        "median": 39600,
+        "min": 37171,
+        "max": 40655
+      },
+      "dfg_ns": {
+        "median": 47863,
+        "min": 45964,
+        "max": 47940
+      },
+      "pointer_projection_ns": {
+        "median": 19838,
+        "min": 19091,
+        "max": 20151
+      },
+      "dfg_without_projection_ns": {
+        "median": 27789,
+        "min": 26873,
+        "max": 28037
+      },
+      "per_query_lookup_ns": {
+        "median": 9.965357142857142,
+        "min": 9.810785714285714,
+        "max": 10.052214285714285
+      },
+      "per_query_enumeration_ns": {
+        "median": 11.029428571428571,
+        "min": 11.016357142857142,
+        "max": 11.183857142857143
+      }
+    },
+    {
+      "family": "dense",
+      "n": 64,
+      "mode": "off",
+      "repetitions": 5,
+      "elapsed_ns": {
+        "median": 3155912,
+        "min": 3092813,
+        "max": 3211460
+      },
+      "peak_rss_kib": {
+        "median": 76288,
+        "min": 76032,
+        "max": 77056
+      },
+      "projection_capacity_bytes": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "added_node_bytes": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "graph_node_capacity_bytes": {
+        "median": 43680,
+        "min": 43680,
+        "max": 43680
+      },
+      "V": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "P": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "T": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "O": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "fact_extraction_ns": {
+        "median": 708495,
+        "min": 697744,
+        "max": 713771
+      },
+      "cg_pta_ns": {
+        "median": 68281,
+        "min": 67679,
+        "max": 70857
+      },
+      "dfg_ns": {
+        "median": 60074,
+        "min": 59330,
+        "max": 61996
+      },
+      "pointer_projection_ns": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "dfg_without_projection_ns": {
+        "median": 60074,
+        "min": 59330,
+        "max": 61996
+      },
+      "per_query_lookup_ns": {
+        "median": 2.761285714285714,
+        "min": 2.748285714285714,
+        "max": 2.768357142857143
+      },
+      "per_query_enumeration_ns": {
+        "median": 2.79,
+        "min": 2.7534285714285716,
+        "max": 2.9331428571428573
+      }
+    },
+    {
+      "family": "dense",
+      "n": 64,
+      "mode": "on",
+      "repetitions": 5,
+      "elapsed_ns": {
+        "median": 3306186,
+        "min": 3243004,
+        "max": 5867867
+      },
+      "peak_rss_kib": {
+        "median": 76544,
+        "min": 76288,
+        "max": 77568
+      },
+      "projection_capacity_bytes": {
+        "median": 90192,
+        "min": 90192,
+        "max": 90192
+      },
+      "added_node_bytes": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "graph_node_capacity_bytes": {
+        "median": 43680,
+        "min": 43680,
+        "max": 43680
+      },
+      "V": {
+        "median": 451,
+        "min": 451,
+        "max": 451
+      },
+      "P": {
+        "median": 257,
+        "min": 257,
+        "max": 257
+      },
+      "T": {
+        "median": 6367,
+        "min": 6367,
+        "max": 6367
+      },
+      "O": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "fact_extraction_ns": {
+        "median": 716377,
+        "min": 704166,
+        "max": 1167288
+      },
+      "cg_pta_ns": {
+        "median": 70245,
+        "min": 69277,
+        "max": 111510
+      },
+      "dfg_ns": {
+        "median": 194251,
+        "min": 191072,
+        "max": 280892
+      },
+      "pointer_projection_ns": {
+        "median": 123991,
+        "min": 123510,
+        "max": 183412
+      },
+      "dfg_without_projection_ns": {
+        "median": 70477,
+        "min": 67562,
+        "max": 97480
+      },
+      "per_query_lookup_ns": {
+        "median": 14.574142857142856,
+        "min": 13.587285714285715,
+        "max": 39.37864285714286
+      },
+      "per_query_enumeration_ns": {
+        "median": 16.596785714285716,
+        "min": 16.486714285714285,
+        "max": 37.861714285714285
+      }
+    },
+    {
+      "family": "dense",
+      "n": 256,
+      "mode": "off",
+      "repetitions": 5,
+      "elapsed_ns": {
+        "median": 7030561,
+        "min": 6828341,
+        "max": 10710525
+      },
+      "peak_rss_kib": {
+        "median": 77824,
+        "min": 77568,
+        "max": 78336
+      },
+      "projection_capacity_bytes": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "added_node_bytes": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "graph_node_capacity_bytes": {
+        "median": 174240,
+        "min": 174240,
+        "max": 174240
+      },
+      "V": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "P": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "T": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "O": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "fact_extraction_ns": {
+        "median": 2426575,
+        "min": 2402046,
+        "max": 2457228
+      },
+      "cg_pta_ns": {
+        "median": 195596,
+        "min": 191778,
+        "max": 199678
+      },
+      "dfg_ns": {
+        "median": 242180,
+        "min": 230945,
+        "max": 245777
+      },
+      "pointer_projection_ns": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "dfg_without_projection_ns": {
+        "median": 242180,
+        "min": 230945,
+        "max": 245777
+      },
+      "per_query_lookup_ns": {
+        "median": 2.781357142857143,
+        "min": 2.759642857142857,
+        "max": 2.7882142857142855
+      },
+      "per_query_enumeration_ns": {
+        "median": 2.7863571428571428,
+        "min": 2.7823571428571428,
+        "max": 2.7960714285714285
+      }
+    },
+    {
+      "family": "dense",
+      "n": 256,
+      "mode": "on",
+      "repetitions": 5,
+      "elapsed_ns": {
+        "median": 9397234,
+        "min": 8934456,
+        "max": 9612553
+      },
+      "peak_rss_kib": {
+        "median": 78592,
+        "min": 78540,
+        "max": 79104
+      },
+      "projection_capacity_bytes": {
+        "median": 1146960,
+        "min": 1146960,
+        "max": 1146960
+      },
+      "added_node_bytes": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "graph_node_capacity_bytes": {
+        "median": 174240,
+        "min": 174240,
+        "max": 174240
+      },
+      "V": {
+        "median": 1795,
+        "min": 1795,
+        "max": 1795
+      },
+      "P": {
+        "median": 1025,
+        "min": 1025,
+        "max": 1025
+      },
+      "T": {
+        "median": 99199,
+        "min": 99199,
+        "max": 99199
+      },
+      "O": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "fact_extraction_ns": {
+        "median": 2483762,
+        "min": 2456970,
+        "max": 2558862
+      },
+      "cg_pta_ns": {
+        "median": 203895,
+        "min": 202168,
+        "max": 230129
+      },
+      "dfg_ns": {
+        "median": 2066869,
+        "min": 2030845,
+        "max": 2111655
+      },
+      "pointer_projection_ns": {
+        "median": 1775933,
+        "min": 1765086,
+        "max": 1842894
+      },
+      "dfg_without_projection_ns": {
+        "median": 269287,
+        "min": 265759,
+        "max": 325007
+      },
+      "per_query_lookup_ns": {
+        "median": 31.511214285714285,
+        "min": 30.76514285714286,
+        "max": 36.705714285714286
+      },
+      "per_query_enumeration_ns": {
+        "median": 37.78007142857143,
+        "min": 36.96064285714286,
+        "max": 39.41892857142857
+      }
+    },
+    {
+      "family": "locals",
+      "n": 64,
+      "mode": "off",
+      "repetitions": 5,
+      "elapsed_ns": {
+        "median": 2971139,
+        "min": 2906001,
+        "max": 3019637
+      },
+      "peak_rss_kib": {
+        "median": 76032,
+        "min": 75776,
+        "max": 76544
+      },
+      "projection_capacity_bytes": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "added_node_bytes": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "graph_node_capacity_bytes": {
+        "median": 28480,
+        "min": 28480,
+        "max": 28480
+      },
+      "V": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "P": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "T": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "O": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "fact_extraction_ns": {
+        "median": 558568,
+        "min": 544701,
+        "max": 592673
+      },
+      "cg_pta_ns": {
+        "median": 58148,
+        "min": 55930,
+        "max": 69875
+      },
+      "dfg_ns": {
+        "median": 40101,
+        "min": 39433,
+        "max": 43742
+      },
+      "pointer_projection_ns": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "dfg_without_projection_ns": {
+        "median": 40101,
+        "min": 39433,
+        "max": 43742
+      },
+      "per_query_lookup_ns": {
+        "median": 2.7602142857142855,
+        "min": 2.731357142857143,
+        "max": 3.0019285714285715
+      },
+      "per_query_enumeration_ns": {
+        "median": 2.773142857142857,
+        "min": 2.7305714285714284,
+        "max": 2.787142857142857
+      }
+    },
+    {
+      "family": "locals",
+      "n": 64,
+      "mode": "on",
+      "repetitions": 5,
+      "elapsed_ns": {
+        "median": 2969310,
+        "min": 2917116,
+        "max": 3334739
+      },
+      "peak_rss_kib": {
+        "median": 76032,
+        "min": 75776,
+        "max": 76288
+      },
+      "projection_capacity_bytes": {
+        "median": 20560,
+        "min": 20560,
+        "max": 20560
+      },
+      "added_node_bytes": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "graph_node_capacity_bytes": {
+        "median": 28480,
+        "min": 28480,
+        "max": 28480
+      },
+      "V": {
+        "median": 260,
+        "min": 260,
+        "max": 260
+      },
+      "P": {
+        "median": 130,
+        "min": 130,
+        "max": 130
+      },
+      "T": {
+        "median": 192,
+        "min": 192,
+        "max": 192
+      },
+      "O": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "fact_extraction_ns": {
+        "median": 561137,
+        "min": 544939,
+        "max": 580259
+      },
+      "cg_pta_ns": {
+        "median": 57088,
+        "min": 55324,
+        "max": 58643
+      },
+      "dfg_ns": {
+        "median": 76327,
+        "min": 74404,
+        "max": 78265
+      },
+      "pointer_projection_ns": {
+        "median": 29655,
+        "min": 29298,
+        "max": 30836
+      },
+      "dfg_without_projection_ns": {
+        "median": 46851,
+        "min": 45106,
+        "max": 47429
+      },
+      "per_query_lookup_ns": {
+        "median": 13.434214285714285,
+        "min": 13.163714285714287,
+        "max": 13.4845
+      },
+      "per_query_enumeration_ns": {
+        "median": 14.090428571428571,
+        "min": 13.915357142857143,
+        "max": 14.175428571428572
+      }
+    },
+    {
+      "family": "locals",
+      "n": 256,
+      "mode": "off",
+      "repetitions": 5,
+      "elapsed_ns": {
+        "median": 5975893,
+        "min": 5797274,
+        "max": 6224768
+      },
+      "peak_rss_kib": {
+        "median": 77056,
+        "min": 76544,
+        "max": 77312
+      },
+      "projection_capacity_bytes": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "added_node_bytes": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "graph_node_capacity_bytes": {
+        "median": 112960,
+        "min": 112960,
+        "max": 112960
+      },
+      "V": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "P": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "T": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "O": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "fact_extraction_ns": {
+        "median": 1832516,
+        "min": 1798495,
+        "max": 1837825
+      },
+      "cg_pta_ns": {
+        "median": 145255,
+        "min": 141539,
+        "max": 147474
+      },
+      "dfg_ns": {
+        "median": 130942,
+        "min": 129964,
+        "max": 140166
+      },
+      "pointer_projection_ns": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "dfg_without_projection_ns": {
+        "median": 130942,
+        "min": 129964,
+        "max": 140166
+      },
+      "per_query_lookup_ns": {
+        "median": 2.7605714285714287,
+        "min": 2.7487857142857144,
+        "max": 2.7615714285714286
+      },
+      "per_query_enumeration_ns": {
+        "median": 2.790785714285714,
+        "min": 2.771642857142857,
+        "max": 2.7942142857142858
+      }
+    },
+    {
+      "family": "locals",
+      "n": 256,
+      "mode": "on",
+      "repetitions": 5,
+      "elapsed_ns": {
+        "median": 6186807,
+        "min": 6030164,
+        "max": 6331407
+      },
+      "peak_rss_kib": {
+        "median": 77312,
+        "min": 77056,
+        "max": 77568
+      },
+      "projection_capacity_bytes": {
+        "median": 82000,
+        "min": 82000,
+        "max": 82000
+      },
+      "added_node_bytes": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "graph_node_capacity_bytes": {
+        "median": 112960,
+        "min": 112960,
+        "max": 112960
+      },
+      "V": {
+        "median": 1028,
+        "min": 1028,
+        "max": 1028
+      },
+      "P": {
+        "median": 514,
+        "min": 514,
+        "max": 514
+      },
+      "T": {
+        "median": 768,
+        "min": 768,
+        "max": 768
+      },
+      "O": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "fact_extraction_ns": {
+        "median": 1885212,
+        "min": 1823877,
+        "max": 1887512
+      },
+      "cg_pta_ns": {
+        "median": 145663,
+        "min": 142219,
+        "max": 173058
+      },
+      "dfg_ns": {
+        "median": 264275,
+        "min": 262911,
+        "max": 265909
+      },
+      "pointer_projection_ns": {
+        "median": 112772,
+        "min": 111952,
+        "max": 113703
+      },
+      "dfg_without_projection_ns": {
+        "median": 151500,
+        "min": 150316,
+        "max": 152911
+      },
+      "per_query_lookup_ns": {
+        "median": 30.863642857142857,
+        "min": 30.618642857142856,
+        "max": 31.47642857142857
+      },
+      "per_query_enumeration_ns": {
+        "median": 32.23564285714286,
+        "min": 30.3685,
+        "max": 34.70178571428571
+      }
+    },
+    {
+      "family": "locals",
+      "n": 1024,
+      "mode": "off",
+      "repetitions": 5,
+      "elapsed_ns": {
+        "median": 18687827,
+        "min": 18560651,
+        "max": 18769629
+      },
+      "peak_rss_kib": {
+        "median": 80596,
+        "min": 80128,
+        "max": 81152
+      },
+      "projection_capacity_bytes": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "added_node_bytes": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "graph_node_capacity_bytes": {
+        "median": 450880,
+        "min": 450880,
+        "max": 450880
+      },
+      "V": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "P": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "T": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "O": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "fact_extraction_ns": {
+        "median": 7360589,
+        "min": 7348550,
+        "max": 7401499
+      },
+      "cg_pta_ns": {
+        "median": 546464,
+        "min": 541632,
+        "max": 558205
+      },
+      "dfg_ns": {
+        "median": 586194,
+        "min": 585109,
+        "max": 593234
+      },
+      "pointer_projection_ns": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "dfg_without_projection_ns": {
+        "median": 586194,
+        "min": 585109,
+        "max": 593234
+      },
+      "per_query_lookup_ns": {
+        "median": 2.7807857142857144,
+        "min": 2.7802142857142855,
+        "max": 2.9283571428571427
+      },
+      "per_query_enumeration_ns": {
+        "median": 2.783642857142857,
+        "min": 2.782142857142857,
+        "max": 2.789285714285714
+      }
+    },
+    {
+      "family": "locals",
+      "n": 1024,
+      "mode": "on",
+      "repetitions": 5,
+      "elapsed_ns": {
+        "median": 19228639,
+        "min": 18926912,
+        "max": 19683920
+      },
+      "peak_rss_kib": {
+        "median": 80640,
+        "min": 80640,
+        "max": 81664
+      },
+      "projection_capacity_bytes": {
+        "median": 327760,
+        "min": 327760,
+        "max": 327760
+      },
+      "added_node_bytes": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "graph_node_capacity_bytes": {
+        "median": 450880,
+        "min": 450880,
+        "max": 450880
+      },
+      "V": {
+        "median": 4100,
+        "min": 4100,
+        "max": 4100
+      },
+      "P": {
+        "median": 2050,
+        "min": 2050,
+        "max": 2050
+      },
+      "T": {
+        "median": 3072,
+        "min": 3072,
+        "max": 3072
+      },
+      "O": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "fact_extraction_ns": {
+        "median": 7432036,
+        "min": 7337616,
+        "max": 7468264
+      },
+      "cg_pta_ns": {
+        "median": 535699,
+        "min": 528812,
+        "max": 538640
+      },
+      "dfg_ns": {
+        "median": 1136813,
+        "min": 1133133,
+        "max": 1151006
+      },
+      "pointer_projection_ns": {
+        "median": 499604,
+        "min": 498818,
+        "max": 503490
+      },
+      "dfg_without_projection_ns": {
+        "median": 637413,
+        "min": 633611,
+        "max": 647516
+      },
+      "per_query_lookup_ns": {
+        "median": 183.69385714285715,
+        "min": 183.4765,
+        "max": 184.61357142857142
+      },
+      "per_query_enumeration_ns": {
+        "median": 186.67257142857142,
+        "min": 186.58185714285713,
+        "max": 187.93164285714286
+      }
+    },
+    {
+      "family": "noaccess",
+      "n": 64,
+      "mode": "off",
+      "repetitions": 5,
+      "elapsed_ns": {
+        "median": 2361660,
+        "min": 2163690,
+        "max": 3663673
+      },
+      "peak_rss_kib": {
+        "median": 75520,
+        "min": 75264,
+        "max": 76032
+      },
+      "projection_capacity_bytes": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "added_node_bytes": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "graph_node_capacity_bytes": {
+        "median": 10520,
+        "min": 10520,
+        "max": 10520
+      },
+      "V": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "P": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "T": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "O": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "fact_extraction_ns": {
+        "median": 287253,
+        "min": 254924,
+        "max": 396465
+      },
+      "cg_pta_ns": {
+        "median": 29428,
+        "min": 25421,
+        "max": 41343
+      },
+      "dfg_ns": {
+        "median": 20373,
+        "min": 19437,
+        "max": 29415
+      },
+      "pointer_projection_ns": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "dfg_without_projection_ns": {
+        "median": 20373,
+        "min": 19437,
+        "max": 29415
+      },
+      "per_query_lookup_ns": {
+        "median": 2.9932631578947366,
+        "min": 2.952,
+        "max": 5.583157894736842
+      },
+      "per_query_enumeration_ns": {
+        "median": 3.036947368421053,
+        "min": 3.0231578947368423,
+        "max": 6.173263157894737
+      }
+    },
+    {
+      "family": "noaccess",
+      "n": 64,
+      "mode": "on",
+      "repetitions": 5,
+      "elapsed_ns": {
+        "median": 2320492,
+        "min": 2161205,
+        "max": 2601653
+      },
+      "peak_rss_kib": {
+        "median": 75776,
+        "min": 75008,
+        "max": 76544
+      },
+      "projection_capacity_bytes": {
+        "median": 13392,
+        "min": 13392,
+        "max": 13392
+      },
+      "added_node_bytes": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "graph_node_capacity_bytes": {
+        "median": 10520,
+        "min": 10520,
+        "max": 10520
+      },
+      "V": {
+        "median": 131,
+        "min": 131,
+        "max": 131
+      },
+      "P": {
+        "median": 129,
+        "min": 129,
+        "max": 129
+      },
+      "T": {
+        "median": 128,
+        "min": 128,
+        "max": 128
+      },
+      "O": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "fact_extraction_ns": {
+        "median": 271714,
+        "min": 251888,
+        "max": 314529
+      },
+      "cg_pta_ns": {
+        "median": 26094,
+        "min": 23133,
+        "max": 29794
+      },
+      "dfg_ns": {
+        "median": 47365,
+        "min": 45496,
+        "max": 48252
+      },
+      "pointer_projection_ns": {
+        "median": 21127,
+        "min": 20260,
+        "max": 21190
+      },
+      "dfg_without_projection_ns": {
+        "median": 26317,
+        "min": 25111,
+        "max": 27105
+      },
+      "per_query_lookup_ns": {
+        "median": 8.898842105263158,
+        "min": 8.877684210526315,
+        "max": 8.98242105263158
+      },
+      "per_query_enumeration_ns": {
+        "median": 9.45621052631579,
+        "min": 9.444842105263158,
+        "max": 9.468105263157895
+      }
+    },
+    {
+      "family": "noaccess",
+      "n": 256,
+      "mode": "off",
+      "repetitions": 5,
+      "elapsed_ns": {
+        "median": 3704270,
+        "min": 3671461,
+        "max": 6611362
+      },
+      "peak_rss_kib": {
+        "median": 76032,
+        "min": 75776,
+        "max": 76288
+      },
+      "projection_capacity_bytes": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "added_node_bytes": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "graph_node_capacity_bytes": {
+        "median": 41240,
+        "min": 41240,
+        "max": 41240
+      },
+      "V": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "P": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "T": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "O": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "fact_extraction_ns": {
+        "median": 703470,
+        "min": 692211,
+        "max": 1060426
+      },
+      "cg_pta_ns": {
+        "median": 48763,
+        "min": 48098,
+        "max": 54222
+      },
+      "dfg_ns": {
+        "median": 54184,
+        "min": 53152,
+        "max": 57623
+      },
+      "pointer_projection_ns": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "dfg_without_projection_ns": {
+        "median": 54184,
+        "min": 53152,
+        "max": 57623
+      },
+      "per_query_lookup_ns": {
+        "median": 2.993684210526316,
+        "min": 2.9926315789473685,
+        "max": 3.0033684210526315
+      },
+      "per_query_enumeration_ns": {
+        "median": 3.0406315789473686,
+        "min": 3.032842105263158,
+        "max": 3.042315789473684
+      }
+    },
+    {
+      "family": "noaccess",
+      "n": 256,
+      "mode": "on",
+      "repetitions": 5,
+      "elapsed_ns": {
+        "median": 3809501,
+        "min": 3612354,
+        "max": 3870128
+      },
+      "peak_rss_kib": {
+        "median": 76032,
+        "min": 75520,
+        "max": 76544
+      },
+      "projection_capacity_bytes": {
+        "median": 53328,
+        "min": 53328,
+        "max": 53328
+      },
+      "added_node_bytes": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "graph_node_capacity_bytes": {
+        "median": 41240,
+        "min": 41240,
+        "max": 41240
+      },
+      "V": {
+        "median": 515,
+        "min": 515,
+        "max": 515
+      },
+      "P": {
+        "median": 513,
+        "min": 513,
+        "max": 513
+      },
+      "T": {
+        "median": 512,
+        "min": 512,
+        "max": 512
+      },
+      "O": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "fact_extraction_ns": {
+        "median": 694768,
+        "min": 675861,
+        "max": 722762
+      },
+      "cg_pta_ns": {
+        "median": 49662,
+        "min": 45049,
+        "max": 53148
+      },
+      "dfg_ns": {
+        "median": 147364,
+        "min": 145855,
+        "max": 160540
+      },
+      "pointer_projection_ns": {
+        "median": 73537,
+        "min": 72734,
+        "max": 75008
+      },
+      "dfg_without_projection_ns": {
+        "median": 73827,
+        "min": 71178,
+        "max": 87225
+      },
+      "per_query_lookup_ns": {
+        "median": 9.599894736842105,
+        "min": 9.518736842105262,
+        "max": 9.702421052631578
+      },
+      "per_query_enumeration_ns": {
+        "median": 10.209684210526316,
+        "min": 10.123368421052632,
+        "max": 10.47821052631579
+      }
+    },
+    {
+      "family": "noaccess",
+      "n": 1024,
+      "mode": "off",
+      "repetitions": 5,
+      "elapsed_ns": {
+        "median": 9458260,
+        "min": 9447298,
+        "max": 13523532
+      },
+      "peak_rss_kib": {
+        "median": 77568,
+        "min": 77312,
+        "max": 78080
+      },
+      "projection_capacity_bytes": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "added_node_bytes": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "graph_node_capacity_bytes": {
+        "median": 164120,
+        "min": 164120,
+        "max": 164120
+      },
+      "V": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "P": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "T": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "O": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "fact_extraction_ns": {
+        "median": 2602028,
+        "min": 2585256,
+        "max": 2698957
+      },
+      "cg_pta_ns": {
+        "median": 142271,
+        "min": 136731,
+        "max": 145800
+      },
+      "dfg_ns": {
+        "median": 199942,
+        "min": 196610,
+        "max": 202030
+      },
+      "pointer_projection_ns": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "dfg_without_projection_ns": {
+        "median": 199942,
+        "min": 196610,
+        "max": 202030
+      },
+      "per_query_lookup_ns": {
+        "median": 2.993157894736842,
+        "min": 2.9513684210526314,
+        "max": 2.9957894736842103
+      },
+      "per_query_enumeration_ns": {
+        "median": 3.033894736842105,
+        "min": 3.025578947368421,
+        "max": 3.036947368421053
+      }
+    },
+    {
+      "family": "noaccess",
+      "n": 1024,
+      "mode": "on",
+      "repetitions": 5,
+      "elapsed_ns": {
+        "median": 9806333,
+        "min": 9582631,
+        "max": 10004659
+      },
+      "peak_rss_kib": {
+        "median": 78316,
+        "min": 77312,
+        "max": 78592
+      },
+      "projection_capacity_bytes": {
+        "median": 213072,
+        "min": 213072,
+        "max": 213072
+      },
+      "added_node_bytes": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "graph_node_capacity_bytes": {
+        "median": 164120,
+        "min": 164120,
+        "max": 164120
+      },
+      "V": {
+        "median": 2051,
+        "min": 2051,
+        "max": 2051
+      },
+      "P": {
+        "median": 2049,
+        "min": 2049,
+        "max": 2049
+      },
+      "T": {
+        "median": 2048,
+        "min": 2048,
+        "max": 2048
+      },
+      "O": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "fact_extraction_ns": {
+        "median": 2585197,
+        "min": 2528981,
+        "max": 2696148
+      },
+      "cg_pta_ns": {
+        "median": 139390,
+        "min": 133632,
+        "max": 140427
+      },
+      "dfg_ns": {
+        "median": 563940,
+        "min": 548876,
+        "max": 597885
+      },
+      "pointer_projection_ns": {
+        "median": 312528,
+        "min": 308546,
+        "max": 349071
+      },
+      "dfg_without_projection_ns": {
+        "median": 248234,
+        "min": 240330,
+        "max": 251478
+      },
+      "per_query_lookup_ns": {
+        "median": 10.517263157894737,
+        "min": 10.489684210526315,
+        "max": 10.997263157894738
+      },
+      "per_query_enumeration_ns": {
+        "median": 11.009368421052631,
+        "min": 10.911894736842106,
+        "max": 11.085894736842105
+      }
+    },
+    {
+      "family": "partitions",
+      "n": 16,
+      "mode": "off",
+      "repetitions": 5,
+      "elapsed_ns": {
+        "median": 2736003,
+        "min": 2301143,
+        "max": 3559576
+      },
+      "peak_rss_kib": {
+        "median": 76032,
+        "min": 75776,
+        "max": 76288
+      },
+      "projection_capacity_bytes": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "added_node_bytes": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "graph_node_capacity_bytes": {
+        "median": 11280,
+        "min": 11280,
+        "max": 11280
+      },
+      "V": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "P": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "T": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "O": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "fact_extraction_ns": {
+        "median": 326651,
+        "min": 310077,
+        "max": 496238
+      },
+      "cg_pta_ns": {
+        "median": 40200,
+        "min": 38786,
+        "max": 54547
+      },
+      "dfg_ns": {
+        "median": 24106,
+        "min": 23671,
+        "max": 32811
+      },
+      "pointer_projection_ns": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "dfg_without_projection_ns": {
+        "median": 24106,
+        "min": 23671,
+        "max": 32811
+      },
+      "per_query_lookup_ns": {
+        "median": 2.924857142857143,
+        "min": 2.8865714285714286,
+        "max": 5.86152380952381
+      },
+      "per_query_enumeration_ns": {
+        "median": 2.964,
+        "min": 2.9605714285714284,
+        "max": 5.796095238095238
+      }
+    },
+    {
+      "family": "partitions",
+      "n": 16,
+      "mode": "on",
+      "repetitions": 5,
+      "elapsed_ns": {
+        "median": 2359458,
+        "min": 2164795,
+        "max": 2969426
+      },
+      "peak_rss_kib": {
+        "median": 76288,
+        "min": 75776,
+        "max": 76800
+      },
+      "projection_capacity_bytes": {
+        "median": 10320,
+        "min": 10320,
+        "max": 10320
+      },
+      "added_node_bytes": {
+        "median": 640,
+        "min": 640,
+        "max": 640
+      },
+      "graph_node_capacity_bytes": {
+        "median": 11280,
+        "min": 11280,
+        "max": 11280
+      },
+      "V": {
+        "median": 116,
+        "min": 116,
+        "max": 116
+      },
+      "P": {
+        "median": 65,
+        "min": 65,
+        "max": 65
+      },
+      "T": {
+        "median": 439,
+        "min": 439,
+        "max": 439
+      },
+      "O": {
+        "median": 16,
+        "min": 16,
+        "max": 16
+      },
+      "fact_extraction_ns": {
+        "median": 319678,
+        "min": 300350,
+        "max": 333608
+      },
+      "cg_pta_ns": {
+        "median": 38361,
+        "min": 36417,
+        "max": 39914
+      },
+      "dfg_ns": {
+        "median": 48510,
+        "min": 47154,
+        "max": 51740
+      },
+      "pointer_projection_ns": {
+        "median": 20855,
+        "min": 20551,
+        "max": 21957
+      },
+      "dfg_without_projection_ns": {
+        "median": 27621,
+        "min": 26603,
+        "max": 30381
+      },
+      "per_query_lookup_ns": {
+        "median": 10.580666666666668,
+        "min": 10.421904761904761,
+        "max": 11.086761904761905
+      },
+      "per_query_enumeration_ns": {
+        "median": 12.101428571428572,
+        "min": 11.967428571428572,
+        "max": 12.54847619047619
+      }
+    },
+    {
+      "family": "partitions",
+      "n": 64,
+      "mode": "off",
+      "repetitions": 5,
+      "elapsed_ns": {
+        "median": 3208947,
+        "min": 3196925,
+        "max": 5605326
+      },
+      "peak_rss_kib": {
+        "median": 76544,
+        "min": 75776,
+        "max": 77568
+      },
+      "projection_capacity_bytes": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "added_node_bytes": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "graph_node_capacity_bytes": {
+        "median": 43920,
+        "min": 43920,
+        "max": 43920
+      },
+      "V": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "P": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "T": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "O": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "fact_extraction_ns": {
+        "median": 731790,
+        "min": 707337,
+        "max": 1186883
+      },
+      "cg_pta_ns": {
+        "median": 72513,
+        "min": 63116,
+        "max": 96797
+      },
+      "dfg_ns": {
+        "median": 60599,
+        "min": 56911,
+        "max": 85586
+      },
+      "pointer_projection_ns": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "dfg_without_projection_ns": {
+        "median": 60599,
+        "min": 56911,
+        "max": 85586
+      },
+      "per_query_lookup_ns": {
+        "median": 2.924952380952381,
+        "min": 2.883714285714286,
+        "max": 5.554571428571428
+      },
+      "per_query_enumeration_ns": {
+        "median": 2.9652380952380955,
+        "min": 2.952095238095238,
+        "max": 5.791619047619047
+      }
+    },
+    {
+      "family": "partitions",
+      "n": 64,
+      "mode": "on",
+      "repetitions": 5,
+      "elapsed_ns": {
+        "median": 3322004,
+        "min": 3304165,
+        "max": 3452884
+      },
+      "peak_rss_kib": {
+        "median": 77056,
+        "min": 76032,
+        "max": 77312
+      },
+      "projection_capacity_bytes": {
+        "median": 90192,
+        "min": 90192,
+        "max": 90192
+      },
+      "added_node_bytes": {
+        "median": 2560,
+        "min": 2560,
+        "max": 2560
+      },
+      "graph_node_capacity_bytes": {
+        "median": 43920,
+        "min": 43920,
+        "max": 43920
+      },
+      "V": {
+        "median": 452,
+        "min": 452,
+        "max": 452
+      },
+      "P": {
+        "median": 257,
+        "min": 257,
+        "max": 257
+      },
+      "T": {
+        "median": 6367,
+        "min": 6367,
+        "max": 6367
+      },
+      "O": {
+        "median": 64,
+        "min": 64,
+        "max": 64
+      },
+      "fact_extraction_ns": {
+        "median": 731327,
+        "min": 716854,
+        "max": 764796
+      },
+      "cg_pta_ns": {
+        "median": 69506,
+        "min": 65775,
+        "max": 72061
+      },
+      "dfg_ns": {
+        "median": 194671,
+        "min": 189810,
+        "max": 217476
+      },
+      "pointer_projection_ns": {
+        "median": 128410,
+        "min": 124200,
+        "max": 151283
+      },
+      "dfg_without_projection_ns": {
+        "median": 66193,
+        "min": 64563,
+        "max": 66924
+      },
+      "per_query_lookup_ns": {
+        "median": 15.15542857142857,
+        "min": 14.882285714285715,
+        "max": 15.425809523809523
+      },
+      "per_query_enumeration_ns": {
+        "median": 18.78,
+        "min": 17.92952380952381,
+        "max": 18.81752380952381
+      }
+    },
+    {
+      "family": "partitions",
+      "n": 256,
+      "mode": "off",
+      "repetitions": 5,
+      "elapsed_ns": {
+        "median": 7076002,
+        "min": 6942689,
+        "max": 9848678
+      },
+      "peak_rss_kib": {
+        "median": 77824,
+        "min": 77568,
+        "max": 78848
+      },
+      "projection_capacity_bytes": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "added_node_bytes": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "graph_node_capacity_bytes": {
+        "median": 174480,
+        "min": 174480,
+        "max": 174480
+      },
+      "V": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "P": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "T": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "O": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "fact_extraction_ns": {
+        "median": 2451793,
+        "min": 2425237,
+        "max": 2457940
+      },
+      "cg_pta_ns": {
+        "median": 198821,
+        "min": 195535,
+        "max": 200693
+      },
+      "dfg_ns": {
+        "median": 232600,
+        "min": 221699,
+        "max": 235448
+      },
+      "pointer_projection_ns": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "dfg_without_projection_ns": {
+        "median": 232600,
+        "min": 221699,
+        "max": 235448
+      },
+      "per_query_lookup_ns": {
+        "median": 2.9252380952380954,
+        "min": 2.9245714285714284,
+        "max": 2.926190476190476
+      },
+      "per_query_enumeration_ns": {
+        "median": 2.952095238095238,
+        "min": 2.9166666666666665,
+        "max": 2.9601904761904763
+      }
+    },
+    {
+      "family": "partitions",
+      "n": 256,
+      "mode": "on",
+      "repetitions": 5,
+      "elapsed_ns": {
+        "median": 8911973,
+        "min": 8855208,
+        "max": 10697536
+      },
+      "peak_rss_kib": {
+        "median": 78592,
+        "min": 78336,
+        "max": 78848
+      },
+      "projection_capacity_bytes": {
+        "median": 1146960,
+        "min": 1146960,
+        "max": 1146960
+      },
+      "added_node_bytes": {
+        "median": 10240,
+        "min": 10240,
+        "max": 10240
+      },
+      "graph_node_capacity_bytes": {
+        "median": 174480,
+        "min": 174480,
+        "max": 174480
+      },
+      "V": {
+        "median": 1796,
+        "min": 1796,
+        "max": 1796
+      },
+      "P": {
+        "median": 1025,
+        "min": 1025,
+        "max": 1025
+      },
+      "T": {
+        "median": 99199,
+        "min": 99199,
+        "max": 99199
+      },
+      "O": {
+        "median": 256,
+        "min": 256,
+        "max": 256
+      },
+      "fact_extraction_ns": {
+        "median": 2479213,
+        "min": 2459317,
+        "max": 2527610
+      },
+      "cg_pta_ns": {
+        "median": 202973,
+        "min": 194852,
+        "max": 237366
+      },
+      "dfg_ns": {
+        "median": 2025361,
+        "min": 2007903,
+        "max": 2037304
+      },
+      "pointer_projection_ns": {
+        "median": 1774341,
+        "min": 1758174,
+        "max": 1782055
+      },
+      "dfg_without_projection_ns": {
+        "median": 249987,
+        "min": 246869,
+        "max": 255538
+      },
+      "per_query_lookup_ns": {
+        "median": 38.691428571428574,
+        "min": 37.53219047619048,
+        "max": 46.21180952380952
+      },
+      "per_query_enumeration_ns": {
+        "median": 45.81352380952381,
+        "min": 45.16057142857143,
+        "max": 55.32438095238095
+      }
+    },
+    {
+      "family": "unknown",
+      "n": 64,
+      "mode": "off",
+      "repetitions": 5,
+      "elapsed_ns": {
+        "median": 3129291,
+        "min": 3052432,
+        "max": 3175475
+      },
+      "peak_rss_kib": {
+        "median": 76288,
+        "min": 76032,
+        "max": 76800
+      },
+      "projection_capacity_bytes": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "added_node_bytes": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "graph_node_capacity_bytes": {
+        "median": 36160,
+        "min": 36160,
+        "max": 36160
+      },
+      "V": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "P": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "T": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "O": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "fact_extraction_ns": {
+        "median": 746239,
+        "min": 731752,
+        "max": 754954
+      },
+      "cg_pta_ns": {
+        "median": 66380,
+        "min": 63187,
+        "max": 69660
+      },
+      "dfg_ns": {
+        "median": 59335,
+        "min": 57362,
+        "max": 62517
+      },
+      "pointer_projection_ns": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "dfg_without_projection_ns": {
+        "median": 59335,
+        "min": 57362,
+        "max": 62517
+      },
+      "per_query_lookup_ns": {
+        "median": 2.7315714285714288,
+        "min": 2.7299285714285713,
+        "max": 2.7805714285714287
+      },
+      "per_query_enumeration_ns": {
+        "median": 2.7847142857142857,
+        "min": 2.7805,
+        "max": 2.8105714285714285
+      }
+    },
+    {
+      "family": "unknown",
+      "n": 64,
+      "mode": "on",
+      "repetitions": 5,
+      "elapsed_ns": {
+        "median": 3188941,
+        "min": 3104039,
+        "max": 3267017
+      },
+      "peak_rss_kib": {
+        "median": 76800,
+        "min": 76288,
+        "max": 76800
+      },
+      "projection_capacity_bytes": {
+        "median": 20560,
+        "min": 20560,
+        "max": 20560
+      },
+      "added_node_bytes": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "graph_node_capacity_bytes": {
+        "median": 36160,
+        "min": 36160,
+        "max": 36160
+      },
+      "V": {
+        "median": 388,
+        "min": 388,
+        "max": 388
+      },
+      "P": {
+        "median": 194,
+        "min": 194,
+        "max": 194
+      },
+      "T": {
+        "median": 256,
+        "min": 256,
+        "max": 256
+      },
+      "O": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "fact_extraction_ns": {
+        "median": 767514,
+        "min": 749602,
+        "max": 782921
+      },
+      "cg_pta_ns": {
+        "median": 66860,
+        "min": 62495,
+        "max": 68191
+      },
+      "dfg_ns": {
+        "median": 106391,
+        "min": 103254,
+        "max": 108971
+      },
+      "pointer_projection_ns": {
+        "median": 39856,
+        "min": 39788,
+        "max": 40306
+      },
+      "dfg_without_projection_ns": {
+        "median": 66557,
+        "min": 63466,
+        "max": 69115
+      },
+      "per_query_lookup_ns": {
+        "median": 14.076285714285714,
+        "min": 13.853785714285713,
+        "max": 14.207785714285714
+      },
+      "per_query_enumeration_ns": {
+        "median": 14.691285714285714,
+        "min": 14.445642857142857,
+        "max": 15.056857142857142
+      }
+    },
+    {
+      "family": "unknown",
+      "n": 256,
+      "mode": "off",
+      "repetitions": 5,
+      "elapsed_ns": {
+        "median": 7311616,
+        "min": 6870508,
+        "max": 8815271
+      },
+      "peak_rss_kib": {
+        "median": 77824,
+        "min": 77568,
+        "max": 77824
+      },
+      "projection_capacity_bytes": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "added_node_bytes": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "graph_node_capacity_bytes": {
+        "median": 143680,
+        "min": 143680,
+        "max": 143680
+      },
+      "V": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "P": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "T": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "O": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "fact_extraction_ns": {
+        "median": 2588809,
+        "min": 2557427,
+        "max": 2609396
+      },
+      "cg_pta_ns": {
+        "median": 181766,
+        "min": 172504,
+        "max": 187824
+      },
+      "dfg_ns": {
+        "median": 205861,
+        "min": 199827,
+        "max": 209671
+      },
+      "pointer_projection_ns": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "dfg_without_projection_ns": {
+        "median": 205861,
+        "min": 199827,
+        "max": 209671
+      },
+      "per_query_lookup_ns": {
+        "median": 2.883642857142857,
+        "min": 2.7330714285714284,
+        "max": 2.9858571428571428
+      },
+      "per_query_enumeration_ns": {
+        "median": 2.7915714285714284,
+        "min": 2.7854285714285716,
+        "max": 2.9709285714285714
+      }
+    },
+    {
+      "family": "unknown",
+      "n": 256,
+      "mode": "on",
+      "repetitions": 5,
+      "elapsed_ns": {
+        "median": 7275156,
+        "min": 7098411,
+        "max": 7618878
+      },
+      "peak_rss_kib": {
+        "median": 77568,
+        "min": 77312,
+        "max": 78592
+      },
+      "projection_capacity_bytes": {
+        "median": 82000,
+        "min": 82000,
+        "max": 82000
+      },
+      "added_node_bytes": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "graph_node_capacity_bytes": {
+        "median": 143680,
+        "min": 143680,
+        "max": 143680
+      },
+      "V": {
+        "median": 1540,
+        "min": 1540,
+        "max": 1540
+      },
+      "P": {
+        "median": 770,
+        "min": 770,
+        "max": 770
+      },
+      "T": {
+        "median": 1024,
+        "min": 1024,
+        "max": 1024
+      },
+      "O": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "fact_extraction_ns": {
+        "median": 2673702,
+        "min": 2609742,
+        "max": 2693961
+      },
+      "cg_pta_ns": {
+        "median": 191159,
+        "min": 177309,
+        "max": 196747
+      },
+      "dfg_ns": {
+        "median": 391703,
+        "min": 381846,
+        "max": 396048
+      },
+      "pointer_projection_ns": {
+        "median": 158415,
+        "min": 155330,
+        "max": 163750
+      },
+      "dfg_without_projection_ns": {
+        "median": 230347,
+        "min": 226516,
+        "max": 233848
+      },
+      "per_query_lookup_ns": {
+        "median": 33.137214285714286,
+        "min": 31.391142857142857,
+        "max": 36.65942857142857
+      },
+      "per_query_enumeration_ns": {
+        "median": 31.868285714285715,
+        "min": 31.352785714285716,
+        "max": 32.07714285714286
+      }
+    },
+    {
+      "family": "unknown",
+      "n": 1024,
+      "mode": "off",
+      "repetitions": 5,
+      "elapsed_ns": {
+        "median": 23686762,
+        "min": 23345962,
+        "max": 27204073
+      },
+      "peak_rss_kib": {
+        "median": 83364,
+        "min": 83088,
+        "max": 83808
+      },
+      "projection_capacity_bytes": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "added_node_bytes": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "graph_node_capacity_bytes": {
+        "median": 573760,
+        "min": 573760,
+        "max": 573760
+      },
+      "V": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "P": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "T": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "O": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "fact_extraction_ns": {
+        "median": 11259908,
+        "min": 11171101,
+        "max": 11318051
+      },
+      "cg_pta_ns": {
+        "median": 674145,
+        "min": 617245,
+        "max": 684260
+      },
+      "dfg_ns": {
+        "median": 890522,
+        "min": 878133,
+        "max": 905694
+      },
+      "pointer_projection_ns": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "dfg_without_projection_ns": {
+        "median": 890522,
+        "min": 878133,
+        "max": 905694
+      },
+      "per_query_lookup_ns": {
+        "median": 2.764357142857143,
+        "min": 2.701285714285714,
+        "max": 2.7825
+      },
+      "per_query_enumeration_ns": {
+        "median": 2.786142857142857,
+        "min": 2.782857142857143,
+        "max": 2.7925714285714287
+      }
+    },
+    {
+      "family": "unknown",
+      "n": 1024,
+      "mode": "on",
+      "repetitions": 5,
+      "elapsed_ns": {
+        "median": 24514098,
+        "min": 24080859,
+        "max": 25344793
+      },
+      "peak_rss_kib": {
+        "median": 82804,
+        "min": 82392,
+        "max": 83336
+      },
+      "projection_capacity_bytes": {
+        "median": 327760,
+        "min": 327760,
+        "max": 327760
+      },
+      "added_node_bytes": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "graph_node_capacity_bytes": {
+        "median": 573760,
+        "min": 573760,
+        "max": 573760
+      },
+      "V": {
+        "median": 6148,
+        "min": 6148,
+        "max": 6148
+      },
+      "P": {
+        "median": 3074,
+        "min": 3074,
+        "max": 3074
+      },
+      "T": {
+        "median": 4096,
+        "min": 4096,
+        "max": 4096
+      },
+      "O": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "fact_extraction_ns": {
+        "median": 11484159,
+        "min": 11190014,
+        "max": 12134485
+      },
+      "cg_pta_ns": {
+        "median": 639683,
+        "min": 620155,
+        "max": 687934
+      },
+      "dfg_ns": {
+        "median": 1631616,
+        "min": 1619889,
+        "max": 1660618
+      },
+      "pointer_projection_ns": {
+        "median": 702334,
+        "min": 691443,
+        "max": 710035
+      },
+      "dfg_without_projection_ns": {
+        "median": 928446,
+        "min": 921581,
+        "max": 959180
+      },
+      "per_query_lookup_ns": {
+        "median": 184.80435714285716,
+        "min": 183.8835,
+        "max": 185.35757142857142
+      },
+      "per_query_enumeration_ns": {
+        "median": 187.22214285714287,
+        "min": 186.34057142857142,
+        "max": 187.37535714285715
+      }
+    }
+  ]
+}

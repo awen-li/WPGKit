@@ -42,6 +42,26 @@ int main(int argc, char **argv) {
                 << " calls=" << result->calls.size()
                 << " dfg_edges=" << result->dataFlow->edges().size() << '\n';
     }
+  // Exercise the new public query from relocated static/shared installations.
+  auto pointers = wpgkit::CallGraphPTA::runFiles(
+      {argv[2]}, argv[1], {"pointer_entry"}, nullptr, {}, {},
+      {.retainPointerTargets = true});
+  if (!pointers) {
+    std::cerr << llvm::toString(pointers.takeError()) << '\n';
+    return 1;
+  }
+  bool checkedPointer = false;
+  for (std::size_t i = 0; i < pointers->dataFlow->nodes().size(); ++i) {
+    if (pointers->dataFlow->nodes()[i].kind != wpgkit::DataNodeKind::Return)
+      continue;
+    const auto value = pointers->pointerTargets(wpgkit::DataNodeId{i + 1});
+    if (value.status != wpgkit::PointerEvidence::Complete ||
+        value.targets.size() != 1)
+      return 1;
+    checkedPointer = true;
+  }
+  if (!checkedPointer)
+    return 1;
   auto inventory = wpgkit::SourceInventory::scan(argv[1], "installed-client");
   if (!inventory) {
     std::cerr << llvm::toString(inventory.takeError()) << '\n';

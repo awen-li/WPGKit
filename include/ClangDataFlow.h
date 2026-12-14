@@ -22,6 +22,12 @@ public:
                 BodyId body, Pointer pointer, Storage storage, Pointer address,
                 Storage capture);
   void statement(const clang::Stmt *statement);
+
+  // Retain an already computed pointer value; never request new PTA work.
+  void associate(const clang::Stmt *statement, std::uint32_t pointer,
+                 bool unsupported = false) {
+    facts_.associate(statementNode(statement), pointer, unsupported);
+  }
   void variable(const clang::VarDecl *variable);
   void parameters(const clang::FunctionDecl &function);
   void field(std::uint32_t address, const clang::Expr *initializer);

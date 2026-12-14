@@ -34,6 +34,7 @@ add_library(wpgkit_objects OBJECT
   src/wpg/CallGraphPTA.cpp
   src/wpg/DataFlowBuilder.cpp
   src/wpg/DataFlowGraph.cpp
+  src/wpg/PointerProjection.cpp
   src/wpg/InterCFG.cpp
   src/wpg/LinkMapInventory.cpp
   src/clang/LocalDataFlow.cpp

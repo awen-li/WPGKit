@@ -434,6 +434,9 @@ private:
               ? parameters_.at(decl_)
               : addData(entryPosition(), DataNodeKind::Unknown, variableId_);
       definitions_.push_back({pointer, data});
+      if (data_ && pointer && data)
+        data_->associate(*data, *pointer,
+                         decl_->getType()->isFunctionPointerType());
       if (data_ && !parameter_)
         data_->gaps.push_back(
             {entryPosition(), DataGapKind::UninitializedRead, {}});
@@ -446,6 +449,10 @@ private:
     definitions_.push_back(
         {pointer_ ? std::optional{pta_.addNode()} : std::nullopt,
          addData(position, kind, variableId_)});
+    const auto &definition = definitions_.back();
+    if (data_ && definition.pointer && definition.data)
+      data_->associate(*definition.data, *definition.pointer,
+                       decl_->getType()->isFunctionPointerType());
     return index;
   }
 

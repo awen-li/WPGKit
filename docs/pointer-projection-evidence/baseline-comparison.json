@@ -1,0 +1,254 @@
+[
+  {
+    "input": "chain-1024.cpp",
+    "baseline": {
+      "exit_code": 0,
+      "stdout": "17237300950240762635 2049 2049 2053 1027\n",
+      "stderr": ""
+    },
+    "current": {
+      "exit_code": 0,
+      "stdout": "17237300950240762635 2049 2049 2053 1027\n",
+      "stderr": ""
+    },
+    "equal": true
+  },
+  {
+    "input": "chain-256.cpp",
+    "baseline": {
+      "exit_code": 0,
+      "stdout": "10622261623552030096 513 513 517 259\n",
+      "stderr": ""
+    },
+    "current": {
+      "exit_code": 0,
+      "stdout": "10622261623552030096 513 513 517 259\n",
+      "stderr": ""
+    },
+    "equal": true
+  },
+  {
+    "input": "chain-64.cpp",
+    "baseline": {
+      "exit_code": 0,
+      "stdout": "3422526214307579720 129 129 133 67\n",
+      "stderr": ""
+    },
+    "current": {
+      "exit_code": 0,
+      "stdout": "3422526214307579720 129 129 133 67\n",
+      "stderr": ""
+    },
+    "equal": true
+  },
+  {
+    "input": "dense-16.cpp",
+    "baseline": {
+      "exit_code": 0,
+      "stdout": "2719900273982743069 79 142 98 455\n",
+      "stderr": ""
+    },
+    "current": {
+      "exit_code": 0,
+      "stdout": "2719900273982743069 79 142 98 455\n",
+      "stderr": ""
+    },
+    "equal": true
+  },
+  {
+    "input": "dense-256.cpp",
+    "baseline": {
+      "exit_code": 0,
+      "stdout": "2502027710890255516 1279 2302 1538 99455\n",
+      "stderr": ""
+    },
+    "current": {
+      "exit_code": 0,
+      "stdout": "2502027710890255516 1279 2302 1538 99455\n",
+      "stderr": ""
+    },
+    "equal": true
+  },
+  {
+    "input": "dense-64.cpp",
+    "baseline": {
+      "exit_code": 0,
+      "stdout": "13013679860268066387 319 574 386 6431\n",
+      "stderr": ""
+    },
+    "current": {
+      "exit_code": 0,
+      "stdout": "13013679860268066387 319 574 386 6431\n",
+      "stderr": ""
+    },
+    "equal": true
+  },
+  {
+    "input": "locals-1024.cpp",
+    "baseline": {
+      "exit_code": 0,
+      "stdout": "16109369302545630958 2049 2049 4099 3073\n",
+      "stderr": ""
+    },
+    "current": {
+      "exit_code": 0,
+      "stdout": "16109369302545630958 2049 2049 4099 3073\n",
+      "stderr": ""
+    },
+    "equal": true
+  },
+  {
+    "input": "locals-256.cpp",
+    "baseline": {
+      "exit_code": 0,
+      "stdout": "6101952660537988673 513 513 1027 769\n",
+      "stderr": ""
+    },
+    "current": {
+      "exit_code": 0,
+      "stdout": "6101952660537988673 513 513 1027 769\n",
+      "stderr": ""
+    },
+    "equal": true
+  },
+  {
+    "input": "locals-64.cpp",
+    "baseline": {
+      "exit_code": 0,
+      "stdout": "4843981199091127943 129 129 259 193\n",
+      "stderr": ""
+    },
+    "current": {
+      "exit_code": 0,
+      "stdout": "4843981199091127943 129 129 259 193\n",
+      "stderr": ""
+    },
+    "equal": true
+  },
+  {
+    "input": "noaccess-1024.cpp",
+    "baseline": {
+      "exit_code": 0,
+      "stdout": "1418686995393711521 1025 1025 3075 2049\n",
+      "stderr": ""
+    },
+    "current": {
+      "exit_code": 0,
+      "stdout": "1418686995393711521 1025 1025 3075 2049\n",
+      "stderr": ""
+    },
+    "equal": true
+  },
+  {
+    "input": "noaccess-256.cpp",
+    "baseline": {
+      "exit_code": 0,
+      "stdout": "3450123373626555323 257 257 771 513\n",
+      "stderr": ""
+    },
+    "current": {
+      "exit_code": 0,
+      "stdout": "3450123373626555323 257 257 771 513\n",
+      "stderr": ""
+    },
+    "equal": true
+  },
+  {
+    "input": "noaccess-64.cpp",
+    "baseline": {
+      "exit_code": 0,
+      "stdout": "16009015315950487178 65 65 195 129\n",
+      "stderr": ""
+    },
+    "current": {
+      "exit_code": 0,
+      "stdout": "16009015315950487178 65 65 195 129\n",
+      "stderr": ""
+    },
+    "equal": true
+  },
+  {
+    "input": "partitions-16.cpp",
+    "baseline": {
+      "exit_code": 0,
+      "stdout": "2022079220454568010 79 142 98 455\n",
+      "stderr": ""
+    },
+    "current": {
+      "exit_code": 0,
+      "stdout": "2022079220454568010 79 142 98 455\n",
+      "stderr": ""
+    },
+    "equal": true
+  },
+  {
+    "input": "partitions-256.cpp",
+    "baseline": {
+      "exit_code": 0,
+      "stdout": "13092689430244399340 1279 2302 1538 99455\n",
+      "stderr": ""
+    },
+    "current": {
+      "exit_code": 0,
+      "stdout": "13092689430244399340 1279 2302 1538 99455\n",
+      "stderr": ""
+    },
+    "equal": true
+  },
+  {
+    "input": "partitions-64.cpp",
+    "baseline": {
+      "exit_code": 0,
+      "stdout": "16219885486983011592 319 574 386 6431\n",
+      "stderr": ""
+    },
+    "current": {
+      "exit_code": 0,
+      "stdout": "16219885486983011592 319 574 386 6431\n",
+      "stderr": ""
+    },
+    "equal": true
+  },
+  {
+    "input": "unknown-1024.cpp",
+    "baseline": {
+      "exit_code": 0,
+      "stdout": "7465244539949260550 4097 4097 5123 4097\n",
+      "stderr": ""
+    },
+    "current": {
+      "exit_code": 0,
+      "stdout": "7465244539949260550 4097 4097 5123 4097\n",
+      "stderr": ""
+    },
+    "equal": true
+  },
+  {
+    "input": "unknown-256.cpp",
+    "baseline": {
+      "exit_code": 0,
+      "stdout": "5835852242633204695 1025 1025 1283 1025\n",
+      "stderr": ""
+    },
+    "current": {
+      "exit_code": 0,
+      "stdout": "5835852242633204695 1025 1025 1283 1025\n",
+      "stderr": ""
+    },
+    "equal": true
+  },
+  {
+    "input": "unknown-64.cpp",
+    "baseline": {
+      "exit_code": 0,
+      "stdout": "1105745443487960211 257 257 323 257\n",
+      "stderr": ""
+    },
+    "current": {
+      "exit_code": 0,
+      "stdout": "1105745443487960211 257 257 323 257\n",
+      "stderr": ""
+    },
+    "equal": true
+  }
+]

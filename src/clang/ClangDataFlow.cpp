@@ -291,6 +291,10 @@ void ClangDataFlow::call(const clang::Expr *expression, CallSiteId site,
       facts_.gaps.push_back({facts_.nodes[result].position,
                              DataGapKind::UnsupportedEffect, site});
     valueEdge(arg, argument);
+    const auto i = call.arguments.size();
+    if (arg && arg->getType()->isPointerType() && i < call.pointers.size())
+      facts_.associate(argument, call.pointers[i],
+                       arg->getType()->isFunctionPointerType());
     call.arguments.push_back(argument);
   }
   if (const auto *method = llvm::dyn_cast_or_null<clang::CXXMethodDecl>(callee);

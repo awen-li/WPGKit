@@ -381,7 +381,8 @@ public:
                   ExternalModules models, AnalysisOptions options)
       : models_(models), pta_(options), profiler_(profiler),
         observe_(std::move(observe)), interCFG_(std::make_shared<InterCFG>()),
-        rootSelection_(options.rootDefinitions) {
+        rootSelection_(options.rootDefinitions),
+        retainPointerTargets_(options.retainPointerTargets) {
     if (!models_.isEmpty())
       modelEffects_.emplace(pta_);
   }
@@ -684,6 +685,7 @@ private:
   std::map<const clang::ValueDecl *, Andersen::Node> localNodes_;
   std::set<Andersen::Node>
       externalStorage_; // Globals and merged field storage.
+  bool retainPointerTargets_ = false;
   bool finalized_ = false;
   bool globalFallbackApplied_ = false;
   bool globalUnknownObserved_ = false;
@@ -1528,6 +1530,10 @@ std::size_t Engine::site(const clang::Expr *expr,
       pointers.push_back(arg.kind == ParamKind::Other ? NoDataIndex : arg.node);
     dataCapture_->call(expr, CallSiteId{index + 1}, args, std::move(pointers),
                        sites_[index].receiver.value_or(NoDataIndex), callee);
+    if (retainPointerTargets_ && expr->getType()->isPointerType() &&
+        (!callee || !callee->getReturnType()->isReferenceType()))
+      dataCapture_->associate(expr, sites_[index].result,
+                              expr->getType()->isFunctionPointerType());
   }
   if (const auto *assignment = llvm::dyn_cast<clang::CXXOperatorCallExpr>(expr);
       assignment && assignment->getOperator() == clang::OO_Equal &&
@@ -2107,6 +2113,13 @@ bool Engine::Body::VisitReturnStmt(clang::ReturnStmt *stmt) {
                       type->isReferenceType()
                           ? engine_.addressOf(result, function_)
                           : engine_.value(result, function_));
+    if (engine_.retainPointerTargets_ && engine_.dataCapture_ &&
+        !type->isReferenceType()) {
+      const auto found = engine_.pointerValues_.find(result);
+      if (found != engine_.pointerValues_.end())
+        engine_.dataCapture_->associate(stmt, found->second,
+                                        type->isFunctionPointerType());
+    }
   }
   return true;
 }
@@ -2295,8 +2308,10 @@ void Engine::extractBody(const clang::FunctionDecl &definition,
 void Engine::extractFunctionFacts(const clang::FunctionDecl &definition,
                                   clang::CFG *native, FunctionId function,
                                   BodyFacts &body) {
-  if (native)
+  if (native) {
     body.data = std::make_unique<FunctionDataFlow>();
+    body.data->retainPointerTargets = retainPointerTargets_;
+  }
   const BodyId id{cfgs_.size() + 1};
   localFlow_.emplace(
       definition, native, pta_,
@@ -2318,6 +2333,23 @@ void Engine::extractFunctionFacts(const clang::FunctionDecl &definition,
     dataCapture_->parameters(definition);
   }
   extractBody(definition, function);
+  if (dataCapture_ && retainPointerTargets_) {
+    // Only already evaluated expressions: no additional value()/addressOf().
+    for (const auto &[expr, pointer] : pointerValues_)
+      if (expr && expr->getType()->isPointerType())
+        dataCapture_->associate(expr, pointer,
+                                expr->getType()->isFunctionPointerType());
+    for (const auto *param : definition.parameters())
+      if (param->getType()->isPointerType()) {
+        const auto i = param->getFunctionScopeIndex();
+        body.data->associate(body.data->parameters.at(i),
+                             functionAt(function).params.at(i).node,
+                             param->getType()->isFunctionPointerType());
+      }
+    if (body.data->receiver != NoDataIndex)
+      if (const auto receiver = functionAt(function).receiver)
+        body.data->associate(body.data->receiver, *receiver);
+  }
   if (dataCapture_ && unknownMemoryEffects_)
     dataCapture_->unknown();
   if (observe_ && dataCapture_)
@@ -2834,7 +2866,13 @@ void Engine::buildDataFlow(CallGraphResult &result, bool consume) {
     for (const auto &function : functions_)
       if (function.body)
         inputs.push_back({function.body->cfg, function.body->data.get()});
-    dataFlow_ = DataFlowBuilder::build(result, inputs, pta_, consume);
+    std::vector<std::uint32_t> functionObjects;
+    if (retainPointerTargets_ && result.finalized)
+      for (const auto &[object, function] : objectFunctions_)
+        functionObjects.push_back(object);
+    dataFlow_ = DataFlowBuilder::build(result, inputs, pta_, consume,
+                                       retainPointerTargets_, functionObjects,
+                                       profiler_);
   }
   result.dataFlow = dataFlow_;
   overlayMayChange_ = false;

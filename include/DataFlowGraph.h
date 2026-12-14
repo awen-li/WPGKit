@@ -2,6 +2,7 @@
 
 #include "GraphIds.h"
 #include <map>
+#include <memory>
 #include <span>
 #include <vector>
 
@@ -88,6 +89,41 @@ struct MemoryTargets final {
   bool uniqueStorage = false;
 };
 
+enum class PointerEvidence : std::uint8_t { Unavailable, Partial, Complete };
+enum class PointerReason : std::uint32_t {
+  Disabled = 1,
+  NotFinalized = 2,
+  MissingAssociation = 4,
+  AmbiguousAssociation = 8,
+  UnsupportedCategory = 16,
+  Unknown = 32,
+  External = 64,
+  UnsupportedTarget = 128,
+  OpenInputs = 256,
+  UnknownEffects = 512,
+  MissingGraph = 1024
+};
+
+struct PointerTargets final {
+  // Borrows the owning DFG. Complete describes this abstraction/input boundary,
+  // never nullness, reachability, ownership, concrete uniqueness or validity.
+  std::span<const DataNodeId> targets;
+  PointerEvidence status = PointerEvidence::Unavailable;
+  std::uint32_t reasons = 0;
+
+  bool has(PointerReason reason) const {
+    return (reasons & static_cast<std::uint32_t>(reason)) != 0;
+  }
+};
+
+struct PointerProjectionStats final {
+  std::size_t values = 0, sets = 0, targets = 0, addedNodes = 0;
+  // Vector capacities + record object; excludes allocator overhead/shared_ptr
+  // control block. Added-node bytes reported separately (legacy vector shared).
+  std::size_t allocatedBytes = 0, addedNodeBytes = 0;
+  std::size_t graphNodeCapacityBytes = 0;
+};
+
 // Owned MAY data dependencies, not control dependence or execution semantics.
 // Local nonescaping variables use CFG reaching definitions. Memory partitions
 // conservatively merge overlapping PTA targets and are flow/context
@@ -117,6 +153,8 @@ public:
     edges_.reserve(edges);
   }
 
+  [[nodiscard]] PointerProjectionStats pointerProjectionStats() const;
+
   [[nodiscard]] const DataNode *node(DataNodeId id) const noexcept;
 
   [[nodiscard]] std::span<const DataNode> nodes() const {
@@ -136,6 +174,29 @@ public:
   [[nodiscard]] MemoryTargets memoryTargets(DataNodeId event, bool write) const;
 
 private:
+  friend struct CallGraphResult;
+  friend class PointerProjectionBuilder;
+
+  struct PointerSet {
+    std::size_t begin, count;
+    std::uint32_t reasons;
+  };
+
+  struct PointerIndex {
+    DataNodeId value;
+    std::size_t set;
+    std::uint32_t unavailable;
+  };
+
+  struct PointerProjection {
+    std::vector<PointerIndex> values;
+    std::vector<PointerSet> sets;
+    std::vector<DataNodeId> targets;
+    std::size_t addedNodes = 0;
+  };
+
+  std::shared_ptr<const PointerProjection> pointers_;
+  PointerTargets pointerTargets(DataNodeId value) const;
   struct BodyRange {
     std::uint64_t first;
     std::size_t size;

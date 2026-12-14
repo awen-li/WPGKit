@@ -32,6 +32,21 @@ struct FunctionDataFlow final {
     return index;
   }
 
+  // Optional numeric associations captured while both identities exist.
+  struct PointerValue {
+    std::uint32_t data, pointer;
+    bool unsupported = false;
+  };
+
+  bool retainPointerTargets = false;
+  std::vector<PointerValue> pointerValues;
+
+  void associate(std::uint32_t data, std::uint32_t pointer,
+                 bool unsupported = false) {
+    if (retainPointerTargets && data != NoDataIndex && pointer != NoDataIndex)
+      pointerValues.push_back({data, pointer, unsupported});
+  }
+
   std::vector<DataNode> nodes;
   std::vector<std::pair<std::uint32_t, std::uint32_t>> values;
   std::vector<std::pair<std::uint32_t, std::uint32_t>> uses;

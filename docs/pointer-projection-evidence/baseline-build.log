@@ -1,0 +1,21 @@
+[1/21] Building CXX object CMakeFiles/wpgkit_objects.dir/src/Profiling.cpp.o
+[2/21] Building CXX object CMakeFiles/wpgkit_objects.dir/src/wpg/Andersen.cpp.o
+[3/21] Building CXX object CMakeFiles/wpgkit_objects.dir/src/wpg/DataFlowBuilder.cpp.o
+[4/21] Building CXX object CMakeFiles/wpgkit_objects.dir/src/wpg/DataFlowGraph.cpp.o
+[5/21] Building CXX object CMakeFiles/wpgkit_objects.dir/src/wpg/InterCFG.cpp.o
+[6/21] Building CXX object CMakeFiles/wpgkit_objects.dir/src/wpg/LinkMapInventory.cpp.o
+[7/21] Building CXX object CMakeFiles/wpgkit_objects.dir/src/wpg/ProgramInputs.cpp.o
+[8/21] Building CXX object CMakeFiles/wpgkit_objects.dir/src/clang/LocalDataFlow.cpp.o
+[9/21] Building CXX object CMakeFiles/wpgkit_objects.dir/src/wpg/ProgramConstruction.cpp.o
+[10/21] Building CXX object CMakeFiles/wpgkit_objects.dir/src/clang/ClangCFGLifter.cpp.o
+[11/21] Building CXX object CMakeFiles/wpgkit_objects.dir/src/wpg/SourceInventory.cpp.o
+[12/21] Building CXX object CMakeFiles/wpgkit_objects.dir/src/clang/ClangDataFlow.cpp.o
+[13/21] Building CXX object CMakeFiles/wpgkit_objects.dir/src/clang/ClangStorage.cpp.o
+[14/21] Building CXX object CMakeFiles/wpgkit_objects.dir/src/external/ExternalEffects.cpp.o
+[15/21] Building CXX object CMakeFiles/wpgkit_objects.dir/src/clang/RootSelection.cpp.o
+[16/21] Building CXX object CMakeFiles/wpgkit_objects.dir/src/external/ExternalModules.cpp.o
+[17/21] Building CXX object tests/CMakeFiles/wpgkit_pointer_projection_legacy.dir/PointerProjectionLegacy.cpp.o
+[18/21] Building CXX object CMakeFiles/wpgkit_objects.dir/src/wpg/CallGraphPTA.cpp.o
+[19/21] Linking CXX shared library libwpgkit.so.0.1.0
+[20/21] Creating library symlink libwpgkit.so.0 libwpgkit.so
+[21/21] Linking CXX executable tests/wpgkit_pointer_projection_legacy
