@@ -1,5 +1,6 @@
 #include "CallGraphPTA.h"
 #include "ClangDataFlow.h"
+#include "../src/clang/PlainCRecord.h"
 #include "clang/AST/ExprCXX.h"
 #include "clang/Analysis/CFG.h"
 #include "clang/Tooling/Tooling.h"
@@ -115,8 +116,60 @@ void storageProjection() {
             "projected field resolves through authoritative WPG storage");
     }
 }
+
+void cStorageProjection() {
+  Evidence evidence;
+  FunctionFactObserver observer =
+      [&](const clang::FunctionDecl &function, const clang::CFG &, BodyId body,
+          const ClangDataFlow &data, const LocalDataFlow &) -> CFGFactObserver {
+    if (function.getNameAsString() != "entry")
+      return {};
+    evidence.body = body;
+    return [&, view = &data](const clang::CFGElement &element, CFGPosition,
+                             CallSiteId) {
+      if (const auto statement = element.getAs<clang::CFGStmt>())
+        project(evidence, *view, statement->getStmt());
+    };
+  };
+  auto ast =
+      clang::tooling::buildASTFromCodeWithArgs(R"c(
+    union Choice { int integer; float real; };
+    struct Bits { unsigned flag : 1; };
+    struct Device { volatile int value; };
+    struct Nested { struct Bits bits; };
+    typedef struct { int first; int second; } Slots;
+    int entry(int value) {
+      Slots x = {.second = value, .first = 1};
+      Slots *p = &x;
+      return p->second;
+    }
+  )c",
+                                               {"-xc", "-std=c11"}, "slots.c");
+  check(ast && !ast->getDiagnostics().hasErrorOccurred(), "parse C slots");
+  unsigned excluded = 0;
+  for (const auto *decl :
+       ast->getASTContext().getTranslationUnitDecl()->decls())
+    if (const auto *record = llvm::dyn_cast<clang::RecordDecl>(decl);
+        record && record->getIdentifier() && record->isCompleteDefinition()) {
+      check(!plainCRecord(record), "unsupported C layout was accepted");
+      ++excluded;
+    }
+  check(excluded == 4, "missing C layout exclusion controls");
+  CallGraphSession session(nullptr, observer, {}, {.fieldSensitive = true});
+  session.addUnit(ast->getASTContext());
+  ast.reset();
+  auto program = session.finalize({"entry"});
+  check(static_cast<bool>(program), "finalize C slots without AST");
+  check(evidence.ordinaryReads == 1 && evidence.borrowed.size() == 2 &&
+            evidence.borrowed[0] != evidence.borrowed[1],
+        "C member access and distinct initializer events");
+  for (auto field : evidence.borrowed)
+    check(program->dataFlow->localNode(evidence.body, field).isValid(),
+          "C initializer belongs to the finalized graph");
+}
 } // namespace
 
 int main() {
+  cStorageProjection();
   storageProjection();
 }

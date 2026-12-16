@@ -1,4 +1,5 @@
 #include "ClangDataFlow.h"
+#include "PlainCRecord.h"
 #include "clang/AST/DeclCXX.h"
 #include "clang/AST/ExprCXX.h"
 
@@ -49,7 +50,8 @@ ClangDataFlow::objectFields(const clang::Expr *expr) const {
       if (field->getType()->isReferenceType() ||
           field->getType().isVolatileQualified())
         return {};
-  } else if (!decl->getType()->isArrayType()) {
+  } else if (!decl->getType()->isArrayType() &&
+             !plainCRecord(decl->getType()->getAsRecordDecl())) {
     return {};
   }
   std::vector<std::uint32_t> fields;
@@ -82,8 +84,10 @@ ClangDataFlow::storageAccess(const clang::Expr *expr) const {
   if (!field || !member->isArrow())
     return result;
   const auto *record = llvm::dyn_cast<clang::CXXRecordDecl>(field->getParent());
-  if (record && record->isAggregate() && !record->isUnion() &&
-      !record->getNumBases() && !field->getType()->isReferenceType()) {
+  if ((record && record->isAggregate() && !record->isUnion() &&
+       !record->getNumBases() && !field->getType()->isReferenceType()) ||
+      (!record && plainCRecord(field->getParent()) &&
+       !member->getBase()->getType()->getPointeeType().isVolatileQualified())) {
     result.record = member->getBase();
     result.field = field->getFieldIndex();
   }

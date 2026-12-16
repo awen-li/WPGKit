@@ -7,6 +7,7 @@
 #include "InterCFG.h"
 #include "ClangCFGLifter.h"
 #include "../clang/RootSelection.h"
+#include "../clang/PlainCRecord.h"
 #include "clang/Analysis/CFG.h"
 #include "clang/AST/ASTContext.h"
 #include "clang/AST/DeclCXX.h"
@@ -640,7 +641,7 @@ private:
                     FunctionId caller, bool refineLocal);
   void copyAggregate(Andersen::Node destination, Andersen::Node source,
                      const clang::CXXRecordDecl &, const clang::Expr *);
-  void initializeFields(Andersen::Node, const clang::CXXRecordDecl &,
+  void initializeFields(Andersen::Node, const clang::RecordDecl &,
                         const clang::InitListExpr &, FunctionId);
   void initializeAggregate(const clang::VarDecl *decl, FunctionId caller);
   void invalidatePointer(const clang::Expr *left, const char *reason,
@@ -1284,10 +1285,11 @@ void Engine::copyAggregate(Andersen::Node destination, Andersen::Node source,
 }
 
 void Engine::initializeFields(Andersen::Node base,
-                              const clang::CXXRecordDecl &record,
+                              const clang::RecordDecl &record,
                               const clang::InitListExpr &list,
                               FunctionId caller) {
-  if (record.isUnion() || record.getNumBases()) {
+  const auto *cpp = llvm::dyn_cast<clang::CXXRecordDecl>(&record);
+  if (record.isUnion() || (cpp && cpp->getNumBases())) {
     pta_.havoc(base);
     return;
   }
@@ -1368,8 +1370,16 @@ void Engine::initializeAggregate(const clang::VarDecl *decl,
     }
     return;
   }
-  if (!record)
+  if (!record) {
+    const auto *c = decl->getType()->getAsRecordDecl();
+    if (list && decl->hasLocalStorage() &&
+        !decl->getType().isVolatileQualified() && plainCRecord(c)) {
+      const auto base = pta_.addNode();
+      pta_.address(base, nodeFor(decl));
+      initializeFields(base, *c, *list, caller);
+    }
     return;
+  }
   const auto *copy =
       llvm::dyn_cast_or_null<clang::CXXConstructExpr>(decl->getInit());
   if (copy && copy->getConstructor()->isTrivial() &&
