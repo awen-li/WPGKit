@@ -918,7 +918,46 @@ void uninitializedOutputStorage() {
              nodes(program, DataNodeKind::Return).front()), "helper output dependencies reach caller reads");
 }
 
+void integralConversionNodes() {
+  unsigned conversions = 0;
+  const auto program = fixture(
+      R"cpp(
+    long entry(long value) {
+      unsigned char narrowed = static_cast<unsigned char>(value);
+      if (value) return narrowed;
+      return 0;
+    }
+  )cpp",
+      {},
+      [&](const clang::FunctionDecl &, const clang::CFG &, BodyId,
+          const ClangDataFlow &data, const LocalDataFlow &) {
+        return FunctionFactObserver::result_type{[&](const clang::CFGElement
+                                                         &element,
+                                                     CFGPosition, CallSiteId) {
+          const auto statement = element.getAs<clang::CFGStmt>();
+          if (!statement)
+            return;
+          const auto *cast =
+              llvm::dyn_cast<clang::ImplicitCastExpr>(statement->getStmt());
+          if (!cast || (cast->getCastKind() != clang::CK_IntegralCast &&
+                        cast->getCastKind() != clang::CK_IntegralToBoolean))
+            return;
+          const auto result = data.expressionNode(cast);
+          const auto operand = data.expressionNode(cast->getSubExpr());
+          check(result != NoDataIndex && operand != NoDataIndex &&
+                    result != operand,
+                "value-changing conversion must retain a distinct DFG result");
+          ++conversions;
+        }};
+      });
+  check(conversions >= 2, "Boolean and extending conversion controls reached");
+  check(path(*program.dataFlow, nodes(program, DataNodeKind::Parameter).front(),
+             nodes(program, DataNodeKind::Return).front()),
+        "conversion dependencies survive AST release");
+}
+
 int main() {
+  integralConversionNodes();
   uninitializedOutputStorage();
   aggregateMetadataFootprints();
   programAndLocalEffects();

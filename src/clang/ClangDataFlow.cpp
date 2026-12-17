@@ -6,8 +6,16 @@ namespace wpgkit {
 
 namespace {
 const clang::Stmt *canonical(const clang::Stmt *statement) {
-  if (const auto *expr = llvm::dyn_cast_or_null<clang::Expr>(statement))
-    return expr->IgnoreParenImpCasts();
+  if (const auto *expr = llvm::dyn_cast_or_null<clang::Expr>(statement)) {
+    for (;;) {
+      expr = expr->IgnoreParens();
+      const auto *cast = llvm::dyn_cast<clang::ImplicitCastExpr>(expr);
+      if (!cast || cast->getCastKind() == clang::CK_IntegralCast ||
+          cast->getCastKind() == clang::CK_IntegralToBoolean)
+        return expr;
+      expr = cast->getSubExpr();
+    }
+  }
   return statement;
 }
 } // namespace
