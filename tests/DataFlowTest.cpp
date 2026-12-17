@@ -1,4 +1,7 @@
 #include "CallGraphPTA.h"
+#include "ClangDataFlow.h"
+#include "clang/AST/ExprCXX.h"
+#include "clang/Analysis/CFG.h"
 #include "DataFlowGraph.h"
 #include "InterCFG.h"
 #include "clang/Frontend/ASTUnit.h"
@@ -25,8 +28,8 @@ void add(CallGraphSession &session, const char *code) {
   session.addUnit(ast->getASTContext());
 }
 
-CallGraphResult fixture(const char *code, AnalysisOptions options = {}) {
-  CallGraphSession session(nullptr, {}, {}, options);
+CallGraphResult fixture(const char *code, AnalysisOptions options = {}, FunctionFactObserver observer = {}) {
+  CallGraphSession session(nullptr, std::move(observer), {}, options);
   add(session,
       code); // AST destroyed before either fixed point or DFG construction.
   auto result = session.finalize({"entry"});
@@ -165,6 +168,18 @@ void scalarUpdates() {
   check(!path(*overwritten.dataFlow, params.at(0), result) &&
             path(*overwritten.dataFlow, params.at(1), result),
         "overwriting an incremented scalar kills the prior definition");
+  const auto pointer = fixture("int *entry(int *a,int *b){int *p=a; ++p; p=b; return p;}");
+  const auto pointerInputs = nodes(pointer, DataNodeKind::Parameter);
+  const auto pointerOutput = nodes(pointer, DataNodeKind::Return).at(0);
+  check(!path(*pointer.dataFlow, pointerInputs.at(0), pointerOutput) &&
+            path(*pointer.dataFlow, pointerInputs.at(1), pointerOutput),
+        "a sequenced pointer update is killed by the following assignment");
+  const auto captured = fixture("int *entry(int *a,int *b){int *p=a; int *old=p++; p=b; return old;}");
+  const auto capturedInputs = nodes(captured, DataNodeKind::Parameter);
+  const auto capturedOutput = nodes(captured, DataNodeKind::Return).at(0);
+  check(path(*captured.dataFlow, capturedInputs.at(0), capturedOutput) &&
+            !path(*captured.dataFlow, capturedInputs.at(1), capturedOutput),
+        "postfix pointer result retains the incoming dependency after overwrite");
 }
 
 void singleArgumentUpdate() {
@@ -585,6 +600,29 @@ void methodReceivers() {
 }
 
 void entryObjectStorage() {
+  bool returnedFields = false;
+  const auto inherited = fixture(R"cpp(
+    struct Empty {};
+    struct Layout : Empty {
+      long stride;
+      explicit Layout(long value) : stride(value) {}
+      long get() const { return stride; }
+    };
+    Layout make(long stride) { return Layout(stride); }
+    long entry(long stride) { return make(stride).get(); }
+  )cpp", {.fieldSensitive = true}, [&](const clang::FunctionDecl &, const clang::CFG &, BodyId,
+                                      const ClangDataFlow &data, const LocalDataFlow &) {
+    return [&](const clang::CFGElement &element, CFGPosition, CallSiteId) {
+      if (const auto statement = element.getAs<clang::CFGStmt>())
+        if (const auto *call = llvm::dyn_cast<clang::CallExpr>(statement->getStmt());
+            call && call->getDirectCallee() && call->getDirectCallee()->getNameAsString() == "make")
+          returnedFields = data.objectFields(call).size() == 1;
+    };
+  });
+  check(path(*inherited.dataFlow, nodes(inherited, DataNodeKind::Parameter).at(0),
+             nodes(inherited, DataNodeKind::Return).at(0)),
+        "non-aggregate result with an empty base retains its field dependency");
+  check(returnedFields, "empty-base non-aggregate exposes its own returned field storage");
   const auto conditional = fixture(R"cpp(
     struct Layout { bool dynamic; long stride; long get() { return stride; } };
     Layout choose(bool dynamic, long stride) {
@@ -817,7 +855,72 @@ void programAndLocalEffects() {
       "complete pure body stays separate from its caller's unknown external effects");
 }
 
+void aggregateMetadataFootprints() {
+  auto program = fixture(R"cpp(
+    struct Dimension {
+      bool dynamic; long value;
+      static Dimension wrap(long v) {
+        return v == -1 ? Dimension{true, 0} : Dimension{false, v};
+      }
+      Dimension multiply(Dimension other) {
+        if ((!dynamic && value == 0) || (!other.dynamic && other.value == 0))
+          return {false, 0};
+        if (dynamic || other.dynamic) return {true, 0};
+        return {false, value * other.value};
+      }
+    };
+    long entry(long value) {
+      auto lhs = Dimension::wrap(value);
+      return lhs.multiply(Dimension::wrap(3)).value;
+    }
+  )cpp");
+  for (const char *name : {"Dimension::wrap", "Dimension::multiply"}) {
+    const auto returns = nodes(program, DataNodeKind::Return, name);
+    check(!returns.empty(), "metadata helper is analyzed");
+    const auto body = program.dataFlow->node(returns.front())->position.body;
+    const auto *footprint = program.dataFlow->memoryFootprint(body);
+    check(footprint && !footprint->unknown,
+          "aggregate construction and short-circuit conditions have closed memory footprints");
+  }
+}
+
+void uninitializedOutputStorage() {
+  BodyId body;
+  std::vector<std::uint32_t> cells;
+  const auto program = fixture(R"cpp(
+    void descriptor(long input, long &offset, long &stride) { offset = input; stride = input + 1; }
+    long entry(long input) { long offset, stride; descriptor(input, offset, stride); return offset + stride; }
+  )cpp", {.fieldSensitive = true}, [&](const clang::FunctionDecl &fn, const clang::CFG &, BodyId id,
+                                      const ClangDataFlow &data, const LocalDataFlow &) {
+    if (fn.getNameAsString() != "entry") return FunctionFactObserver::result_type{};
+    body = id;
+    return FunctionFactObserver::result_type{[&](const clang::CFGElement &element, CFGPosition, CallSiteId) {
+      if (const auto statement = element.getAs<clang::CFGStmt>())
+        if (const auto *decls = llvm::dyn_cast<clang::DeclStmt>(statement->getStmt()))
+          for (const auto *decl : decls->decls())
+            if (const auto *var = llvm::dyn_cast<clang::VarDecl>(decl); var && !var->hasInit())
+              cells.push_back(data.variableNode(var));
+    }};
+  });
+  check(cells.size() == 2 && cells[0] != NoDataIndex && cells[1] != NoDataIndex && cells[0] != cells[1],
+        "uninitialized output locals expose independent native identities");
+  std::vector<DataNodeId> locations;
+  for (auto cell : cells) {
+    const auto id = program.dataFlow->localNode(body, cell);
+    const auto access = program.dataFlow->memoryTargets(id, true);
+    check(access.exact && !access.unknown && access.locations.size() == 1 &&
+          !access.uniqueStorage && program.dataFlow->node(id)->position.block.isValid(),
+          "uninitialized declaration has positioned frame storage without global uniqueness");
+    locations.push_back(access.locations.front());
+  }
+  check(locations[0] != locations[1], "output cells remain separate after AST release");
+  check(path(*program.dataFlow, nodes(program, DataNodeKind::Parameter).front(),
+             nodes(program, DataNodeKind::Return).front()), "helper output dependencies reach caller reads");
+}
+
 int main() {
+  uninitializedOutputStorage();
+  aggregateMetadataFootprints();
   programAndLocalEffects();
   memoryFootprints();
   callConnectionIndex();

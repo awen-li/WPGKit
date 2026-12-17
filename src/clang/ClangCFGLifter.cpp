@@ -1,5 +1,6 @@
 #include "ClangCFGLifter.h"
 #include "Clang18.h"
+#include "ClangCFGEdges.h"
 #include "clang/Analysis/CFG.h"
 #include "clang/AST/ExprCXX.h"
 
@@ -97,6 +98,7 @@ llvm::Expected<FunctionCFG> ClangCFGLifter::lift(
     return failure("Clang could not construct the function CFG");
 
   std::vector<CFGBlock> blocks(source->size());
+  const auto rangeEntries = rangeConditionEntries(*source);
   std::uint64_t nextPoint = 0;
   for (const clang::CFGBlock *original : *source) {
     const auto index = original->getBlockID();
@@ -120,9 +122,9 @@ llvm::Expected<FunctionCFG> ClangCFGLifter::lift(
     for (const auto &successor : original->succs()) {
       CFGSuccessor edge;
       if (const auto *target = successor.getReachableBlock())
-        edge.reachable = blockId(*target);
+        edge.reachable = blockId(*rangeSuccessor(rangeEntries, original, target));
       if (const auto *target = successor.getPossiblyUnreachableBlock())
-        edge.pruned = blockId(*target);
+        edge.pruned = blockId(*rangeSuccessor(rangeEntries, original, target));
       block.successors.push_back(edge);
     }
   }

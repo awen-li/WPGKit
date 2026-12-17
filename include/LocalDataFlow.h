@@ -43,6 +43,7 @@ public:
   std::size_t variables() const;
   std::size_t fallbacks() const;
   std::optional<CFGPosition> position(const clang::Stmt *) const;
+  std::optional<CFGPosition> declarationPosition(const clang::VarDecl *) const;
 
   bool refines(const clang::VarDecl *variable) const {
     return localVariables_.contains(variable);
@@ -55,6 +56,7 @@ private:
   std::map<const clang::VarDecl *, Definition> initializers_;
   std::unique_ptr<clang::ParentMap> parents_;
   std::map<const clang::Stmt *, CFGPosition> positions_;
+  std::map<const clang::VarDecl *, CFGPosition> declarations_;
   std::set<const clang::VarDecl *> localVariables_;
   std::size_t refined_ = 0, fallback_ = 0;
 };

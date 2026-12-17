@@ -1261,8 +1261,9 @@ bool Engine::writePointer(const clang::Expr *left, Andersen::Node source,
 
 void Engine::invalidatePointer(const clang::Expr *left, const char *reason,
                                FunctionId caller) {
-  // Unsupported mutations affect shared storage, not a new local definition.
-  writePointer(left, unknownValue(reason), caller, /*refineLocal=*/false);
+  // A sequenced local update owns a new definition, but its pointer arithmetic
+  // remains unknown. Escaped or unsupported lvalues still use shared storage.
+  writePointer(left, unknownValue(reason), caller, /*refineLocal=*/true);
 }
 
 void Engine::copyAggregate(Andersen::Node destination, Andersen::Node source,
@@ -1271,7 +1272,12 @@ void Engine::copyAggregate(Andersen::Node destination, Andersen::Node source,
   if (dataCapture_ && topLevel) dataCapture_->beginCopy(expression);
   if (record.isUnion() || record.getNumBases()) {
     pta_.havoc(destination);
-    return;
+    // Retain conservative base effects, while exposing the direct fields when
+    // every base is empty. This is storage projection, not a constructor model.
+    if (record.isUnion() || std::any_of(record.bases_begin(), record.bases_end(), [](const auto &base) {
+          const auto *type = base.getType()->getAsCXXRecordDecl();
+          return !type || !type->isEmpty();
+        })) return;
   }
   for (const auto *field : record.fields()) {
     const auto to = pta_.project(destination, nodeFor(field));

@@ -1,9 +1,17 @@
 #include "ClangDataFlow.h"
 #include "clang/AST/DeclCXX.h"
 #include "clang/AST/ExprCXX.h"
+#include <algorithm>
 
 namespace wpgkit {
 namespace {
+bool fieldStorage(const clang::CXXRecordDecl *record) {
+  return record && !record->isUnion() &&
+      std::all_of(record->bases_begin(), record->bases_end(), [](const auto &base) {
+        const auto *type = base.getType()->getAsCXXRecordDecl();
+        return type && type->isEmpty();
+      });
+}
 const clang::VarDecl *storageVariable(const clang::Expr *expr) {
   const auto *ref =
       llvm::dyn_cast<clang::DeclRefExpr>(expr->IgnoreParenImpCasts());
@@ -41,7 +49,7 @@ ClangDataFlow::objectFields(const clang::Expr *expr) const {
   const auto type = decl ? decl->getType() : expr->getType();
   if (const auto *record = type->getAsCXXRecordDecl()) {
     record = record->getDefinition();
-    if (!record || !record->isAggregate() || record->isUnion() || record->getNumBases())
+    if (!fieldStorage(record))
       return {};
     for (const auto *field : record->fields())
       if (field->getType()->isReferenceType() ||
@@ -85,8 +93,7 @@ ClangDataFlow::storageAccess(const clang::Expr *expr) const {
   if (!field || !member->isArrow())
     return result;
   const auto *record = llvm::dyn_cast<clang::CXXRecordDecl>(field->getParent());
-  if (record && record->isAggregate() && !record->isUnion() &&
-      !record->getNumBases() && !field->getType()->isReferenceType()) {
+  if (fieldStorage(record) && !field->getType()->isReferenceType()) {
     result.record = member->getBase();
     result.field = field->getFieldIndex();
   }

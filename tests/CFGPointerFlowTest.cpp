@@ -378,6 +378,13 @@ void incrementalFlow() {
 }
 
 int main() {
+  const auto incremented = fixture(
+      "void entry(){P table[2]={a,b}; P *p=table; ++p; (*p)();}");
+  check(!incremented.closedWithinInputs(),
+        "pointer increment retains conservative uncertainty at its new definition");
+  check(std::any_of(incremented.calls.begin(), incremented.calls.end(),
+                   [](const auto &site) { return site.unresolved; }),
+        "a local pointer increment cannot become an empty closed target set");
   sharedFlow();
   checkLocalStorage(
       "void use(int*); void entry(){int *p=nullptr; use(p); use(p);}", 1, 0);
