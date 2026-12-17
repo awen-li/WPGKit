@@ -30,6 +30,9 @@ public:
                  const clang::Expr *expression, bool topLevel);
   [[nodiscard]] std::span<const std::pair<std::uint32_t, std::uint32_t>>
   copiedFields(const clang::Expr *) const;
+  // Existing source-side field accesses from trivial copies of this local.
+  [[nodiscard]] std::vector<std::uint32_t>
+  copiedSourceFields(const clang::Expr *) const;
   void assignment(const clang::BinaryOperator *assignment);
   void increment(const clang::UnaryOperator *expression);
   void call(const clang::Expr *expression, CallSiteId site,

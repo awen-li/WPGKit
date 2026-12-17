@@ -34,9 +34,11 @@ void project(Evidence &e, const ClangDataFlow &data, const clang::Stmt *stmt) {
   const auto *expr = llvm::dyn_cast<clang::Expr>(stmt);
   if (!expr)
     return;
-  if (const auto *record = expr->getType()->getAsCXXRecordDecl(); record && !record->getDefinition()) {
+  if (const auto *record = expr->getType()->getAsCXXRecordDecl();
+      record && !record->getDefinition()) {
     ++e.incompleteQueries;
-    check(data.objectFields(expr).empty(), "opaque metadata has no aggregate storage projection");
+    check(data.objectFields(expr).empty(),
+          "opaque metadata has no aggregate storage projection");
   }
   const auto access = data.storageAccess(expr);
   if (const auto *member = llvm::dyn_cast<clang::MemberExpr>(expr);
@@ -106,7 +108,8 @@ void storageProjection() {
   ast.reset();
   auto program = session.finalize({"entry"});
   check(static_cast<bool>(program), "finish without AST");
-  check(evidence.incompleteQueries > 0, "incomplete class projection exercised during native extraction");
+  check(evidence.incompleteQueries > 0,
+        "incomplete class projection exercised during native extraction");
   check(evidence.ordinaryReads == 2,
         "conditional and reassigned pointer paths");
   check(evidence.lambdaValues == 1 && evidence.lambdaReferences == 1 &&
@@ -122,8 +125,69 @@ void storageProjection() {
             "projected field resolves through authoritative WPG storage");
     }
 }
+
+void copiedSourceProjection() {
+  unsigned reads = 0, absent = 0;
+  BodyId body;
+  std::set<const clang::Stmt *> seen;
+  std::vector<std::uint32_t> fields;
+  FunctionFactObserver observer =
+      [&](const clang::FunctionDecl &function, const clang::CFG &, BodyId id,
+          const ClangDataFlow &data, const LocalDataFlow &) -> CFGFactObserver {
+    if (function.getNameAsString() != "capture")
+      return {};
+    body = id;
+    return [&, view = &data](const clang::CFGElement &element, CFGPosition,
+                             CallSiteId) {
+      auto inspect = [&](auto &&self, const clang::Stmt *statement) -> void {
+        if (!statement || !seen.insert(statement).second)
+          return;
+        for (const auto *child : statement->children())
+          self(self, child);
+        const auto *ref = llvm::dyn_cast<clang::DeclRefExpr>(statement);
+        if (!ref)
+          return;
+        const auto name = ref->getDecl()->getNameAsString();
+        if (name == "first") {
+          auto current = view->copiedSourceFields(ref);
+          check(
+              current.size() == 2 && (fields.empty() || fields == current),
+              "separate references to one source share existing field accesses");
+          fields = std::move(current);
+          ++reads;
+        } else if (name == "second" || name == "borrowed") {
+          check(
+              view->copiedSourceFields(ref).empty(),
+              "no copied source invented for another object or borrowed reference");
+          ++absent;
+        }
+      };
+      if (const auto statement = element.getAs<clang::CFGStmt>())
+        inspect(inspect, statement->getStmt());
+    };
+  };
+  auto ast = clang::tooling::buildASTFromCodeWithArgs(
+      "struct Handle { const void *owner; long dimension; }; void use(const Handle&);"
+      "struct Capture { Handle handle; long tag; };"
+      "Capture capture(Handle first, Handle second, Handle &borrowed) {"
+      "Capture copy{first, 4}; use(first); use(second); use(borrowed); return copy; }",
+      {"-std=c++20"});
+  check(ast && !ast->getDiagnostics().hasErrorOccurred(),
+        "parse captured metadata");
+  CallGraphSession session(nullptr, observer, {}, {.fieldSensitive = true});
+  session.addUnit(ast->getASTContext());
+  ast.reset();
+  auto program = session.finalize({"capture"});
+  check(bool(program) && reads >= 2 && absent >= 2,
+        "exercise source identity resolution");
+  for (auto field : fields)
+    check(program->dataFlow->node(program->dataFlow->localNode(body, field)) !=
+              nullptr,
+          "field access survives AST release as an existing graph node");
+}
 } // namespace
 
 int main() {
   storageProjection();
+  copiedSourceProjection();
 }

@@ -1317,6 +1317,12 @@ void Engine::initializeFields(Andersen::Node base,
         continue;
       }
     }
+    if (const auto *copy = llvm::dyn_cast<clang::CXXConstructExpr>(initial);
+        copy && copy->getConstructor()->isTrivial() &&
+        copy->getConstructor()->isCopyOrMoveConstructor() &&
+        copy->getNumArgs() == 1)
+      if (const auto *type = field->getType()->getAsCXXRecordDecl())
+        copyAggregate(address, addressOf(copy->getArg(0), caller), *type, copy);
     if (dataCapture_)
       dataCapture_->field(address, initial);
     if (field->getType()->isPointerType())

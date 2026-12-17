@@ -73,6 +73,26 @@ ClangDataFlow::objectFields(const clang::Expr *expr) const {
   return fields;
 }
 
+std::vector<std::uint32_t>
+ClangDataFlow::copiedSourceFields(const clang::Expr *expr) const {
+  const auto *variable = storageVariable(expr);
+  if (!variable || !localObject(expr))
+    return {};
+  for (const auto &[expression, fields] : copies_) {
+    const auto *copy = llvm::dyn_cast<clang::CXXConstructExpr>(expression);
+    if (!copy || !copy->getConstructor()->isTrivial() ||
+        !copy->getConstructor()->isCopyOrMoveConstructor() ||
+        copy->getNumArgs() != 1 || storageVariable(copy->getArg(0)) != variable)
+      continue;
+    std::vector<std::uint32_t> result;
+    for (const auto &[from, to] : fields)
+      result.push_back(from);
+    if (!result.empty())
+      return result;
+  }
+  return {};
+}
+
 ClangDataFlow::StorageAccess
 ClangDataFlow::storageAccess(const clang::Expr *expr) const {
   expr = expr->IgnoreParenImpCasts();
