@@ -41,11 +41,16 @@ struct CFGEvent final {
   CFGEventKind kind;
 };
 
+// Only reviewed call splits are classified. Other branches remain ordinary;
+// consumers must not infer exceptional flow from successor order alone.
+enum class CFGFlowKind : std::uint8_t { Ordinary, CallNormal, CallExceptional };
+
 // A successor slot may be pruned by Clang yet still name an alternate block.
 // Keeping both targets prevents the lifter from silently discarding that edge.
 struct CFGSuccessor final {
   std::optional<BlockId> reachable;
   std::optional<BlockId> pruned;
+  CFGFlowKind flow = CFGFlowKind::Ordinary;
 };
 
 struct CFGBlock final {

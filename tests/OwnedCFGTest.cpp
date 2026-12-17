@@ -46,9 +46,55 @@ bool hasCycle(const wpgkit::FunctionCFG &graph) {
   return visit(graph.entry());
 }
 
+bool checkCallSplit(const char *source, unsigned expected) {
+  std::optional<wpgkit::FunctionCFG> graph;
+  {
+    auto ast = clang::tooling::buildASTFromCodeWithArgs(
+        source, {"-std=c++20", "-fexceptions"}, "call_edges.cpp");
+    if (!ast || ast->getDiagnostics().hasErrorOccurred())
+      return false;
+    FunctionFinder finder;
+    finder.TraverseDecl(ast->getASTContext().getTranslationUnitDecl());
+    if (!finder.found)
+      return false;
+    auto result = wpgkit::ClangCFGLifter{}.lift(
+        *finder.found, ast->getASTContext(), wpgkit::FunctionId{8});
+    if (!result) {
+      llvm::consumeError(result.takeError());
+      return false;
+    }
+    graph.emplace(std::move(*result));
+  }
+  unsigned splits = 0;
+  for (const auto &block : graph->blocks()) {
+    for (const auto &edge : block.successors) {
+      if (edge.flow != wpgkit::CFGFlowKind::CallExceptional)
+        continue;
+      ++splits;
+      if (block.successors.size() != 2 || !edge.reachable ||
+          block.successors[0].flow != wpgkit::CFGFlowKind::CallNormal ||
+          !block.successors[0].reachable || block.terminator)
+        return false;
+    }
+  }
+  return splits == expected;
+}
+
 } // namespace
 
 int main() {
+  if (!checkCallSplit("int dimension(); int sample() { return dimension(); }",
+                      1) ||
+      !checkCallSplit(
+          "int dimension() noexcept; int sample() { return dimension(); }",
+          0) ||
+      !checkCallSplit(
+          "int dimension(); int sample() { try { return dimension(); } catch (...) { return -1; } }",
+          1) ||
+      !checkCallSplit("int sample(int n) { if (n) return 1; return 0; }", 0) ||
+      !checkCallSplit("[[noreturn]] void stop(); int sample() { stop(); }", 0))
+    return fail(
+        "classify call continuations without dropping EH or ordinary branches");
   std::optional<wpgkit::FunctionCFG> graph;
   {
     auto ast = clang::tooling::buildASTFromCodeWithArgs(

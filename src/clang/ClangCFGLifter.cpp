@@ -11,6 +11,16 @@ BlockId blockId(const clang::CFGBlock &block) {
   return BlockId{static_cast<std::uint64_t>(block.getBlockID()) + 1};
 }
 
+bool hasCallSplit(const clang::CFGBlock &block) {
+  // Clang CFGBuilder::VisitCallExpr creates the normal successor first, then
+  // the EH successor. Restrict this annotation to its returning-call shape.
+  if (block.empty() || block.getTerminator().isValid() ||
+      block.hasNoReturnElement() || block.succ_size() != 2)
+    return false;
+  const auto last = block.rbegin()->getAs<clang::CFGStmt>();
+  return last && llvm::isa<clang::CallExpr>(last->getStmt());
+}
+
 std::optional<CFGEventKind> eventKind(const clang::CFGElement &element) {
   if (const auto statement = element.getAs<clang::CFGStmt>())
     if (const auto *call =
@@ -119,10 +129,15 @@ llvm::Expected<FunctionCFG> ClangCFGLifter::lift(
     block.terminator = terminatorKind(terminator);
     if (terminator.isValid() && !block.terminator)
       return failure("Clang CFG contains an unsupported terminator kind");
+    const bool callSplit = hasCallSplit(*original);
     for (const auto &successor : original->succs()) {
       CFGSuccessor edge;
+      if (callSplit)
+        edge.flow = block.successors.empty() ? CFGFlowKind::CallNormal
+                                             : CFGFlowKind::CallExceptional;
       if (const auto *target = successor.getReachableBlock())
-        edge.reachable = blockId(*rangeSuccessor(rangeEntries, original, target));
+        edge.reachable =
+            blockId(*rangeSuccessor(rangeEntries, original, target));
       if (const auto *target = successor.getPossiblyUnreachableBlock())
         edge.pruned = blockId(*rangeSuccessor(rangeEntries, original, target));
       block.successors.push_back(edge);
