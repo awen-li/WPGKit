@@ -53,6 +53,12 @@ struct InterCFGEdge final {
   CallConnectionId connection; // Same ID on a call and its matching return.
   CallSiteId site;
   ExternalSummary effects;
+  // Local branch evidence only. Never qualify a merged ReturnOrUnwind.
+  CallContinuation continuation = CallContinuation::Unclassified;
+  ExitWitness exitWitness = ExitWitness::Unclassified;
+  // Required value of the source block's final condition event on this
+  // branch. No feasibility claim or constraint on earlier definitions.
+  std::optional<bool> lastCondition = std::nullopt;
 };
 
 // Incremental overlay with append-only connection identities. Queries require

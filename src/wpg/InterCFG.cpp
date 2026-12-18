@@ -239,7 +239,10 @@ std::vector<InterCFGEdge> InterCFG::successors(CFGPosition source) const {
                        InterCFGEdgeKind::Branch,
                        {},
                        {},
-                       {}});
+                       {},
+                       edge.continuation,
+                       edge.exitWitness,
+                       edge.lastCondition});
   if (source == exit(source.body)) {
     auto returned = std::lower_bound(
         returns_.begin(), returns_.end(), source.body,

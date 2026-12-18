@@ -116,6 +116,17 @@ struct PointerTargets final {
   }
 };
 
+struct CallableTargets final {
+  // Borrowed from the DFG. Candidates imply neither permission nor invocation.
+  std::span<const FunctionId> targets;
+  PointerEvidence status = PointerEvidence::Unavailable;
+  std::uint32_t reasons = 0;
+
+  bool has(PointerReason reason) const {
+    return (reasons & static_cast<std::uint32_t>(reason)) != 0;
+  }
+};
+
 struct PointerProjectionStats final {
   std::size_t values = 0, sets = 0, targets = 0, addedNodes = 0;
   // Vector capacities + record object; excludes allocator overhead/shared_ptr
@@ -154,6 +165,7 @@ public:
   }
 
   [[nodiscard]] PointerProjectionStats pointerProjectionStats() const;
+  [[nodiscard]] PointerProjectionStats callableProjectionStats() const;
 
   [[nodiscard]] const DataNode *node(DataNodeId id) const noexcept;
 
@@ -188,15 +200,15 @@ private:
     std::uint32_t unavailable;
   };
 
-  struct PointerProjection {
+  template <class Id> struct Projection {
     std::vector<PointerIndex> values;
     std::vector<PointerSet> sets;
-    std::vector<DataNodeId> targets;
+    std::vector<Id> targets;
     std::size_t addedNodes = 0;
   };
 
-  std::shared_ptr<const PointerProjection> pointers_;
-  PointerTargets pointerTargets(DataNodeId value) const;
+  std::shared_ptr<const Projection<DataNodeId>> pointers_;
+  std::shared_ptr<const Projection<FunctionId>> callables_;
   struct BodyRange {
     std::uint64_t first;
     std::size_t size;

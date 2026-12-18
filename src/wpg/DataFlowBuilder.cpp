@@ -12,9 +12,11 @@ namespace {
 class Builder final {
 public:
   Builder(const CallGraphResult &program, const Andersen &pta, bool retain,
-          std::span<const std::uint32_t> functions, Profiler *profiler)
+          std::span<const std::uint32_t> functions, Profiler *profiler,
+          const std::map<Andersen::Node, FunctionId> *callables)
       : program(program), pta(pta), retain(retain && program.finalized),
-        functionObjects(functions), profiler(profiler) {}
+        functionObjects(functions), profiler(profiler),
+        callables(program.finalized ? callables : nullptr) {}
 
   std::shared_ptr<const DataFlowGraph>
   build(std::span<const DataFlowInput> functions, bool consume) {
@@ -61,6 +63,11 @@ public:
       PointerProjectionBuilder::build(*graph, pta, std::move(associations),
                                       std::move(objectNodes), functionObjects);
     }
+    if (callables) {
+      Profiler::Scope phase(profiler, "callable_projection");
+      PointerProjectionBuilder::buildCallables(
+          *graph, pta, std::move(callbacks), *callables);
+    }
     graph->prepare();
     return graph;
   }
@@ -68,6 +75,7 @@ public:
 private:
   static void releaseLocalFacts(FunctionDataFlow &facts) {
     std::vector<DataNode>().swap(facts.nodes);
+    decltype(facts.pointerValues)().swap(facts.pointerValues);
     decltype(facts.values)().swap(facts.values);
     decltype(facts.uses)().swap(facts.uses);
     decltype(facts.memory)().swap(facts.memory);
@@ -95,11 +103,16 @@ private:
     const auto base = graph->nodes().size() + 1;
     bodies.emplace(input.body, Body{&facts, base});
     graph->addBody(input.body, facts.nodes);
-    if (retain)
-      for (const auto &value : facts.pointerValues)
-        if (value.data < facts.nodes.size())
-          associations.push_back({DataNodeId{base + value.data}, value.pointer,
-                                  value.unsupported});
+    if (retain || callables)
+      for (const auto &value : facts.pointerValues) {
+        if (value.data >= facts.nodes.size())
+          continue;
+        const DataNodeId id{base + value.data};
+        if (retain)
+          associations.push_back({id, value.pointer, value.unsupported});
+        if (callables && value.callableArgument)
+          callbacks.push_back({id, value.pointer, false});
+      }
     for (const auto &[source, target] : facts.values)
       graph->addEdge(DataNodeId{base + source}, DataNodeId{base + target},
                      DataEdgeKind::Value);
@@ -356,7 +369,8 @@ private:
   bool retain;
   std::span<const std::uint32_t> functionObjects;
   Profiler *profiler;
-  std::vector<PointerAssociation> associations;
+  const std::map<Andersen::Node, FunctionId> *callables;
+  std::vector<PointerAssociation> associations, callbacks;
   std::map<std::uint32_t, DataNodeId> objectNodes;
 };
 } // namespace
@@ -364,8 +378,9 @@ private:
 std::shared_ptr<const DataFlowGraph> DataFlowBuilder::build(
     const CallGraphResult &program, std::span<const DataFlowInput> functions,
     const Andersen &pta, bool consume, bool retain,
-    std::span<const std::uint32_t> functionObjects, Profiler *profiler) {
-  return Builder(program, pta, retain, functionObjects, profiler)
+    std::span<const std::uint32_t> functionObjects, Profiler *profiler,
+    const std::map<Andersen::Node, FunctionId> *callables) {
+  return Builder(program, pta, retain, functionObjects, profiler, callables)
       .build(functions, consume);
 }
 

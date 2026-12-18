@@ -23,7 +23,14 @@ std::uint64_t ns(Clock::time_point begin) {
       .count();
 }
 
+template <bool Callable>
 llvm::json::Object queryCosts(const CallGraphResult &g) {
+  const auto query = [&](DataNodeId id) {
+    if constexpr (Callable)
+      return g.callableTargets(id);
+    else
+      return g.pointerTargets(id);
+  };
   std::vector<DataNodeId> ids;
   std::uint64_t counts[3] = {}, sink = 0;
   unsigned sampled[11] = {};
@@ -31,14 +38,17 @@ llvm::json::Object queryCosts(const CallGraphResult &g) {
                            g.dataFlow->pointerProjectionStats().addedNodes;
   for (std::size_t i = 0; i < g.dataFlow->nodes().size(); ++i) {
     auto id = DataNodeId{i + 1};
-    auto p = g.pointerTargets(id);
+    auto p = query(id);
     ++counts[unsigned(p.status)];
     const auto kind = g.dataFlow->nodes()[i].kind;
     const bool relevant =
         kind == DataNodeKind::Argument || kind == DataNodeKind::Definition ||
         kind == DataNodeKind::Parameter || kind == DataNodeKind::Return ||
         kind == DataNodeKind::Memory;
-    if (i < legacyCount && relevant && sampled[unsigned(kind)] < 8) {
+    if constexpr (Callable) {
+      if (p.status != PointerEvidence::Unavailable && ids.size() < 32)
+        ids.push_back(id);
+    } else if (i < legacyCount && relevant && sampled[unsigned(kind)] < 8) {
       ids.push_back(id);
       ++sampled[unsigned(kind)];
     }
@@ -52,7 +62,7 @@ llvm::json::Object queryCosts(const CallGraphResult &g) {
     const auto begin = Clock::now();
     for (unsigned repeat = 0; repeat < 500; ++repeat)
       for (auto id : ids) {
-        auto p = g.pointerTargets(id);
+        auto p = query(id);
         sink += p.targets.size() + p.reasons + unsigned(p.status);
         if (enumerate)
           for (auto target : p.targets)
@@ -73,7 +83,11 @@ llvm::json::Object queryCosts(const CallGraphResult &g) {
 int main(int argc, char **argv) {
   if (argc != 3)
     return 2;
-  const bool enabled = std::string(argv[1]) == "on";
+  const std::string mode(argv[1]);
+  const bool enabled = mode == "on" || mode == "both";
+  const bool callable = mode == "callable" || mode == "both";
+  if (!enabled && !callable && mode != "off")
+    return 2;
   std::ifstream file(argv[2]);
   std::stringstream code;
   code << file.rdbuf();
@@ -83,15 +97,18 @@ int main(int argc, char **argv) {
       code.str(), {"-std=c++20"}, "benign.cpp");
   if (!ast || ast->getDiagnostics().hasErrorOccurred())
     return 1;
-  CallGraphSession session(&profiler, {}, {},
-                           {.retainPointerTargets = enabled});
+  CallGraphSession session(
+      &profiler, {}, {},
+      {.retainPointerTargets = enabled, .retainCallableTargets = callable});
   session.addUnit(ast->getASTContext());
   ast.reset();
+  const auto finalizeBegin = Clock::now();
   auto result = std::move(session).finalize({"entry"});
   if (!result) {
     std::cerr << llvm::toString(result.takeError());
     return 1;
   }
+  const auto finalizeNs = ns(finalizeBegin);
   const auto elapsed = ns(begin);
   rusage usage{};
   getrusage(RUSAGE_SELF, &usage);
@@ -115,7 +132,13 @@ int main(int argc, char **argv) {
        std::int64_t(result->statistics.processedPointerConstraints)},
       {"pta_nodes", std::int64_t(result->pointerStorage.nodes)},
       {"pta_targets", std::int64_t(result->pointerStorage.targetRelations)},
-      {"query", queryCosts(*result)}};
+      {"query", queryCosts<false>(*result)}};
+  out["finalize_ns"] = std::int64_t(finalizeNs);
+  if (callable) {
+    const auto retained = result->dataFlow->callableProjectionStats();
+    out["callable_bytes"] = std::int64_t(retained.allocatedBytes);
+    out["callable_query"] = queryCosts<true>(*result);
+  }
   llvm::json::Object phases;
   for (const auto &s : profiler.statistics())
     phases[s.component] = std::int64_t(s.elapsedNanoseconds);

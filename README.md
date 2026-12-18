@@ -258,6 +258,24 @@ entry is a single measurement, not an average over repeated trials.
   constructs. `closedWithinInputs()` is not a proof of full C++ soundness or
   linked-program closure.
 
+## Optional callable evidence
+
+Set `AnalysisOptions::retainCallableTargets` before creating a session.
+After finalization, `CallGraphResult::callableTargets(id)` queries a
+function-pointer argument node in that result's DFG. The returned
+`CallableTargets` borrows the graph and contains sorted possible
+`FunctionId` values, status and reason flags. Keep the graph alive.
+A candidate does not establish that the call executes. Partial answers
+may have known candidates. Empty answers never prove absence.
+
+Retention defaults to off and works independently of
+`retainPointerTargets`. Use `dataFlow->callableProjectionStats()`
+for retained capacity. The projection adds no graph nodes. Storage
+queries continue to exclude function-pointer arguments. Arbitrary
+expressions, function-pointer returns and member-function pointers
+are outside the callable query contract. Rebuild clients against the
+updated headers and library together.
+
 ## Tests
 
 The component suite covers pointer propagation, incremental CG construction,

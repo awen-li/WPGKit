@@ -41,11 +41,34 @@ struct CFGEvent final {
   CFGEventKind kind;
 };
 
+// Local evidence for the final direct call in the source block only.
+// Describes the reachable arm, not feasibility, handler selection or coverage.
+// The underlying interprocedural return remains merged.
+enum class CallContinuation : std::uint8_t {
+  Unclassified,
+  NextStatement,
+  ExceptionDispatch
+};
+
+// Source witness on a direct edge to this function's CFG exit. A throw
+// expression does not prove unwinding to a caller (e.g. noexcept).
+enum class ExitWitness : std::uint8_t {
+  Unclassified,
+  ReturnStatement,
+  ThrowExpression,
+  VoidFallthrough
+};
+
 // A successor slot may be pruned by Clang yet still name an alternate block.
 // Keeping both targets prevents the lifter from silently discarding that edge.
 struct CFGSuccessor final {
   std::optional<BlockId> reachable;
   std::optional<BlockId> pruned;
+  CallContinuation continuation = CallContinuation::Unclassified;
+  ExitWitness exitWitness = ExitWitness::Unclassified;
+  // Required value of the source block's final condition event on this
+  // branch. No feasibility claim or constraint on earlier definitions.
+  std::optional<bool> lastCondition = std::nullopt;
 };
 
 struct CFGBlock final {

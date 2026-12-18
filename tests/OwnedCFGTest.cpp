@@ -1,5 +1,6 @@
 #include "ClangCFGLifter.h"
 #include "clang/AST/RecursiveASTVisitor.h"
+#include "clang/Analysis/CFG.h"
 #include "clang/Frontend/ASTUnit.h"
 #include "clang/Tooling/Tooling.h"
 #include "llvm/Support/Error.h"
@@ -46,9 +47,142 @@ bool hasCycle(const wpgkit::FunctionCFG &graph) {
   return visit(graph.entry());
 }
 
+bool continuationCase(const char *code, bool expectPair) {
+  using namespace wpgkit;
+  auto ast = clang::tooling::buildASTFromCodeWithArgs(
+      code, {"-std=c++20", "-fexceptions"}, "resume.cpp");
+  if (!ast || ast->getDiagnostics().hasErrorOccurred())
+    return false;
+  FunctionFinder finder;
+  finder.TraverseDecl(ast->getASTContext().getTranslationUnitDecl());
+  if (!finder.found)
+    return false;
+
+  std::optional<BlockId> caller, next, handler;
+  auto graph = ClangCFGLifter{}.lift(
+      *finder.found, ast->getASTContext(), FunctionId{1},
+      [&](const clang::CFGElement &element, PointId, BlockId id,
+          std::uint64_t) {
+        const auto event = element.getAs<clang::CFGStmt>();
+        if (!event)
+          return;
+        if (llvm::isa<clang::CallExpr>(event->getStmt()))
+          caller = id;
+        if (const auto *ret =
+                llvm::dyn_cast<clang::ReturnStmt>(event->getStmt()))
+          if (const auto *lit = llvm::dyn_cast_or_null<clang::IntegerLiteral>(
+                  ret->getRetValue())) {
+            if (lit->getValue() == 10)
+              next = id;
+            if (lit->getValue() == 20)
+              handler = id;
+          }
+      });
+  ast.reset();
+  if (!graph) {
+    llvm::consumeError(graph.takeError());
+    return false;
+  }
+  unsigned resumes = 0, dispatches = 0;
+  for (const auto &block : graph->blocks())
+    for (const auto &edge : block.successors) {
+      if (edge.continuation == CallContinuation::Unclassified)
+        continue;
+      if (!expectPair || caller != block.id || !edge.reachable || edge.pruned)
+        return false;
+      if (edge.continuation == CallContinuation::NextStatement) {
+        if (edge.reachable != next)
+          return false;
+        ++resumes;
+      } else {
+        bool reachesHandler = false;
+        for (const auto &arm : graph->block(*edge.reachable)->successors)
+          reachesHandler |= handler && arm.reachable == handler;
+        if (!reachesHandler)
+          return false;
+        ++dispatches;
+      }
+    }
+  return resumes == unsigned(expectPair) && dispatches == unsigned(expectPair);
+}
+
+bool exitCase(const char *code, std::multiset<wpgkit::ExitWitness> expected,
+              bool conditioned = false) {
+  using namespace wpgkit;
+  auto ast = clang::tooling::buildASTFromCodeWithArgs(
+      code, {"-std=c++20", "-fexceptions"}, "exit.cpp");
+  if (!ast || ast->getDiagnostics().hasErrorOccurred())
+    return false;
+  FunctionFinder finder;
+  finder.TraverseDecl(ast->getASTContext().getTranslationUnitDecl());
+  if (!finder.found)
+    return false;
+  auto graph =
+      ClangCFGLifter{}.lift(*finder.found, ast->getASTContext(), FunctionId{1});
+  ast.reset();
+  if (!graph) {
+    llvm::consumeError(graph.takeError());
+    return false;
+  }
+  std::multiset<ExitWitness> actual;
+  std::multiset<bool> polarities;
+  for (const auto &block : graph->blocks())
+    for (const auto &edge : block.successors) {
+      if (edge.lastCondition.has_value()) {
+        if (!edge.reachable || edge.pruned || block.events.empty() ||
+            *edge.lastCondition == (*edge.reachable == graph->exit()))
+          return false;
+        polarities.insert(*edge.lastCondition);
+      }
+      if (edge.exitWitness == ExitWitness::Unclassified)
+        continue;
+      if (edge.reachable != graph->exit() || edge.pruned)
+        return false;
+      actual.insert(edge.exitWitness);
+    }
+  return actual == expected &&
+         (conditioned ? polarities == std::multiset<bool>{false, true}
+                      : polarities.empty());
+}
+
 } // namespace
 
 int main() {
+  using E = wpgkit::ExitWitness;
+  if (!exitCase("void sample(bool b){ if(b) throw 1; }",
+                {E::ThrowExpression, E::VoidFallthrough}, true))
+    return fail("conditional throw and void fallthrough");
+  if (!exitCase("void sample(bool b){ if(b) return; }",
+                {E::ReturnStatement, E::VoidFallthrough}, true))
+    return fail("conditional return and void fallthrough");
+  for (const char *code : {"void sample(bool b){ if(!b) throw 1; }",
+                           "void sample(int i){ if(i) throw 1; }",
+                           "void sample(volatile bool b){ if(b) throw 1; }"})
+    if (!exitCase(code, {E::ThrowExpression, E::VoidFallthrough}))
+      return fail(code);
+  if (!exitCase("int sample(){ return 42; }", {E::ReturnStatement}))
+    return fail("explicit return");
+  for (const char *code : {"void sample(){}", "void f(); void sample(){ f(); }",
+                           "void sample(){ try { throw 1; } catch(...) {} }",
+                           "struct G{~G();}; void sample(){ G g; return; }",
+                           "void sample(bool b){ if(b) b = false; }"})
+    if (!exitCase(code, {}))
+      return fail(code);
+
+  if (!continuationCase("void finish(bool); int sample(bool b) { try {"
+                        "finish(b); return 10; } catch(int) { return 20; }}",
+                        true))
+    return fail("direct continuation and typed dispatch");
+  for (
+      const char *code :
+      {"void f(); int sample(){ f(); return 10; }",
+       "void f(); void sample(){ try { f(); } catch(...) {} }",
+       "int sample(void (*f)()){ try { f(); return 10; } catch(...) {return 20;} }",
+       "struct G{~G();}; void f(); int sample(){ try { G g; f(); return 10; } catch(...) {return 20;} }",
+       "int sample(bool b){ if(b) return 10; return 20; }"})
+    if (!continuationCase(code, false))
+      return fail(code);
+
   std::optional<wpgkit::FunctionCFG> graph;
   {
     auto ast = clang::tooling::buildASTFromCodeWithArgs(

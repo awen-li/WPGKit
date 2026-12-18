@@ -2,6 +2,7 @@
 #include "Clang18.h"
 #include "clang/Analysis/CFG.h"
 #include "clang/AST/ExprCXX.h"
+#include "clang/AST/StmtCXX.h"
 
 namespace wpgkit {
 namespace {
@@ -68,6 +69,124 @@ terminatorKind(clang::CFGTerminator terminator) {
   return std::nullopt;
 }
 
+// Require both source witnesses. A catch label, successor order or an
+// adjacent CFG offset alone does not establish the kind of a continuation.
+void classifyContinuation(const clang::CFGBlock &source, CFGBlock &block) {
+  if (source.empty() || source.getTerminator().isValid() ||
+      block.successors.size() != 2 || source.hasNoReturnElement())
+    return;
+  const auto stmt = source.back().getAs<clang::CFGStmt>();
+  if (!stmt)
+    return;
+  const auto *call = llvm::dyn_cast<clang::CallExpr>(stmt->getStmt());
+  if (!call || !call->getDirectCallee())
+    return;
+
+  const clang::CXXTryStmt *dispatch = nullptr;
+  const clang::CFGBlock *resume = nullptr;
+  CFGSuccessor *normal = nullptr, *exceptional = nullptr;
+  unsigned index = 0;
+  for (const auto &successor : source.succs()) {
+    auto &edge = block.successors[index++];
+    const auto *target = successor.getReachableBlock();
+    if (!target || edge.pruned)
+      return;
+    if (const auto *handler = llvm::dyn_cast_or_null<clang::CXXTryStmt>(
+            target->getTerminatorStmt())) {
+      if (!target->empty())
+        return;
+      dispatch = handler;
+      exceptional = &edge;
+    } else {
+      resume = target;
+      normal = &edge;
+    }
+  }
+  if (!dispatch || !resume || resume->getLabel())
+    return;
+
+  const auto *body = dispatch->getTryBlock();
+  // Exclude preceding local declarations with possible cleanup obligations.
+  if (body->size() < 2 || body->body_front() != call)
+    return;
+  const auto *next = body->body_begin()[1];
+  for (const auto &element : *resume) {
+    const auto event = element.getAs<clang::CFGStmt>();
+    if (!event)
+      return;
+    if (event->getStmt() == next) {
+      normal->continuation = CallContinuation::NextStatement;
+      exceptional->continuation = CallContinuation::ExceptionDispatch;
+      return;
+    }
+  }
+}
+
+void classifyExit(const clang::FunctionDecl &function,
+                  const clang::CFGBlock &source, BlockId exit,
+                  CFGBlock &block) {
+  if (source.empty() || source.hasNoReturnElement())
+    return;
+  const auto last = source.back().getAs<clang::CFGStmt>();
+  if (!last)
+    return;
+  const auto *stmt = last->getStmt();
+  if (block.successors.size() == 1 && !source.getTerminator().isValid()) {
+    auto &edge = block.successors.front();
+    if (edge.reachable != exit || edge.pruned)
+      return;
+    if (llvm::isa<clang::ReturnStmt>(stmt))
+      edge.exitWitness = ExitWitness::ReturnStatement;
+    else if (llvm::isa<clang::CXXThrowExpr>(stmt))
+      edge.exitWitness = ExitWitness::ThrowExpression;
+    return;
+  }
+
+  // A final void if with no else can bypass its then statement. Require
+  // positive evidence for both arms, independent of CFG successor order.
+  const auto *branch =
+      llvm::dyn_cast_or_null<clang::IfStmt>(source.getTerminatorStmt());
+  if (!branch || branch->getElse() || branch->getCond() != stmt ||
+      branch->getInit() || branch->getConditionVariable() ||
+      block.successors.size() != 2 || !function.getReturnType()->isVoidType())
+    return;
+  const auto *body = llvm::dyn_cast<clang::CompoundStmt>(function.getBody());
+  if (!body || body->size() != 1 || body->body_front() != branch ||
+      !llvm::isa<clang::ReturnStmt, clang::CXXThrowExpr>(branch->getThen()))
+    return;
+  CFGSuccessor *fallthrough = nullptr;
+  CFGSuccessor *thenEdge = nullptr;
+  unsigned index = 0;
+  for (const auto &successor : source.succs()) {
+    auto &edge = block.successors[index++];
+    const auto *target = successor.getReachableBlock();
+    if (!target || edge.pruned)
+      return;
+    if (edge.reachable == exit)
+      fallthrough = &edge;
+    else if (!target->empty()) {
+      const auto end = target->back().getAs<clang::CFGStmt>();
+      if (end && end->getStmt() == branch->getThen())
+        thenEdge = &edge;
+    }
+  }
+  if (!fallthrough || !thenEdge)
+    return;
+  fallthrough->exitWitness = ExitWitness::VoidFallthrough;
+
+  // Only a direct Boolean parameter read. Do not transfer polarity through
+  // negation, conversions, compound expressions or calls.
+  const auto *read = llvm::dyn_cast<clang::ImplicitCastExpr>(stmt);
+  if (!read || read->getCastKind() != clang::CK_LValueToRValue)
+    return;
+  const auto *ref = llvm::dyn_cast<clang::DeclRefExpr>(read->getSubExpr());
+  if (!ref || !llvm::isa<clang::ParmVarDecl>(ref->getDecl()) ||
+      !ref->getType()->isBooleanType() || ref->getType().isVolatileQualified())
+    return;
+  thenEdge->lastCondition = true;
+  fallthrough->lastCondition = false;
+}
+
 llvm::Error failure(const char *message) {
   return llvm::createStringError(llvm::inconvertibleErrorCode(), "%s", message);
 }
@@ -125,6 +244,8 @@ llvm::Expected<FunctionCFG> ClangCFGLifter::lift(
         edge.pruned = blockId(*target);
       block.successors.push_back(edge);
     }
+    classifyContinuation(*original, block);
+    classifyExit(function, *original, blockId(source->getExit()), block);
   }
   for (const auto &block : blocks)
     if (!block.id.isValid())

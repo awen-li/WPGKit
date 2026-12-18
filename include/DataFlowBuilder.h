@@ -22,7 +22,8 @@ public:
         std::span<const DataFlowInput> functions, const Andersen &pta,
         bool consume = false, bool retainPointerTargets = false,
         std::span<const std::uint32_t> functionObjects = {},
-        Profiler *profiler = nullptr);
+        Profiler *profiler = nullptr,
+        const std::map<Andersen::Node, FunctionId> *callables = nullptr);
 };
 
 } // namespace wpgkit

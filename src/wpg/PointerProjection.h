@@ -14,6 +14,10 @@ struct PointerAssociation {
 
 class PointerProjectionBuilder final {
 public:
+  static void
+  buildCallables(DataFlowGraph &graph, const Andersen &pta,
+                 std::vector<PointerAssociation> values,
+                 const std::map<Andersen::Node, FunctionId> &functions);
   static void build(DataFlowGraph &graph, const Andersen &pta,
                     std::vector<PointerAssociation> values,
                     std::map<std::uint32_t, DataNodeId> objects,

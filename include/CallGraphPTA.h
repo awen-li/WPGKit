@@ -126,6 +126,9 @@ struct CallGraphResult {
   // IDs belong to this result's DFG. Invalid IDs throw std::out_of_range;
   // foreign in-range numeric IDs cannot be detected. No access/alias guarantee.
   PointerTargets pointerTargets(DataNodeId value) const;
+  // Query a function-pointer argument in this snapshot. Independent of
+  // storage targets and the functions reachable at a downstream call site.
+  CallableTargets callableTargets(DataNodeId value) const;
 };
 
 // Extracts owned CFGs and CG/PTA facts from one AST at a time. The caller may

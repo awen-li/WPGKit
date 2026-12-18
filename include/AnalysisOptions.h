@@ -23,6 +23,8 @@ struct AnalysisOptions final {
   std::vector<RootDefinition> rootDefinitions;
   // Retain finalized pointer-value evidence; no effect on PTA constraints.
   bool retainPointerTargets = false;
+  // Independently retain callable identities for function-pointer arguments.
+  bool retainCallableTargets = false;
 };
 
 } // namespace wpgkit

@@ -383,7 +383,8 @@ public:
       : models_(models), pta_(options), profiler_(profiler),
         observe_(std::move(observe)), interCFG_(std::make_shared<InterCFG>()),
         rootSelection_(options.rootDefinitions),
-        retainPointerTargets_(options.retainPointerTargets) {
+        retainPointerTargets_(options.retainPointerTargets),
+        retainCallableTargets_(options.retainCallableTargets) {
     if (!models_.isEmpty())
       modelEffects_.emplace(pta_);
   }
@@ -687,6 +688,7 @@ private:
   std::set<Andersen::Node>
       externalStorage_; // Globals and merged field storage.
   bool retainPointerTargets_ = false;
+  bool retainCallableTargets_ = false;
   bool finalized_ = false;
   bool globalFallbackApplied_ = false;
   bool globalUnknownObserved_ = false;
@@ -2321,6 +2323,7 @@ void Engine::extractFunctionFacts(const clang::FunctionDecl &definition,
   if (native) {
     body.data = std::make_unique<FunctionDataFlow>();
     body.data->retainPointerTargets = retainPointerTargets_;
+    body.data->retainCallableTargets = retainCallableTargets_;
   }
   const BodyId id{cfgs_.size() + 1};
   localFlow_.emplace(
@@ -2880,9 +2883,9 @@ void Engine::buildDataFlow(CallGraphResult &result, bool consume) {
     if (retainPointerTargets_ && result.finalized)
       for (const auto &[object, function] : objectFunctions_)
         functionObjects.push_back(object);
-    dataFlow_ = DataFlowBuilder::build(result, inputs, pta_, consume,
-                                       retainPointerTargets_, functionObjects,
-                                       profiler_);
+    dataFlow_ = DataFlowBuilder::build(
+        result, inputs, pta_, consume, retainPointerTargets_, functionObjects,
+        profiler_, retainCallableTargets_ ? &objectFunctions_ : nullptr);
   }
   result.dataFlow = dataFlow_;
   overlayMayChange_ = false;

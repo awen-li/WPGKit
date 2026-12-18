@@ -292,9 +292,12 @@ void ClangDataFlow::call(const clang::Expr *expression, CallSiteId site,
                              DataGapKind::UnsupportedEffect, site});
     valueEdge(arg, argument);
     const auto i = call.arguments.size();
-    if (arg && arg->getType()->isPointerType() && i < call.pointers.size())
-      facts_.associate(argument, call.pointers[i],
-                       arg->getType()->isFunctionPointerType());
+    if (arg && arg->getType()->isPointerType() && i < call.pointers.size()) {
+      if (arg->getType()->isFunctionPointerType())
+        facts_.associateCallableArgument(argument, call.pointers[i]);
+      else
+        facts_.associate(argument, call.pointers[i]);
+    }
     call.arguments.push_back(argument);
   }
   if (const auto *method = llvm::dyn_cast_or_null<clang::CXXMethodDecl>(callee);

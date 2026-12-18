@@ -36,8 +36,10 @@ struct FunctionDataFlow final {
   struct PointerValue {
     std::uint32_t data, pointer;
     bool unsupported = false;
+    bool callableArgument = false;
   };
 
+  bool retainCallableTargets = false;
   bool retainPointerTargets = false;
   std::vector<PointerValue> pointerValues;
 
@@ -45,6 +47,12 @@ struct FunctionDataFlow final {
                  bool unsupported = false) {
     if (retainPointerTargets && data != NoDataIndex && pointer != NoDataIndex)
       pointerValues.push_back({data, pointer, unsupported});
+  }
+
+  void associateCallableArgument(std::uint32_t data, std::uint32_t pointer) {
+    if ((retainPointerTargets || retainCallableTargets) &&
+        data != NoDataIndex && pointer != NoDataIndex)
+      pointerValues.push_back({data, pointer, true, true});
   }
 
   std::vector<DataNode> nodes;
