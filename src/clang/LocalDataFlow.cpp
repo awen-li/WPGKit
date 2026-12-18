@@ -373,9 +373,17 @@ private:
         }
       }
     // Clang splits multi-declarations into synthetic CFG statements.
-    for (const auto &[decl, position] : declarations_)
-      if (decl->hasInit())
-        flow_.positions_.try_emplace(decl->getInit(), position);
+    for (const auto &[decl, position] : declarations_) {
+      const auto *init = decl->getInit();
+      if (!init)
+        continue;
+      const auto mapped = flow_.positions_.try_emplace(init, position).first;
+      // The declaration owns the semantic list, but traversal can visit its
+      // syntactic form. Preserve any more specific CFG position for either.
+      if (const auto *list = llvm::dyn_cast<clang::InitListExpr>(init))
+        if (const auto *syntax = list->getSyntacticForm())
+          flow_.positions_.try_emplace(syntax, mapped->second);
+    }
   }
 
   bool events() {

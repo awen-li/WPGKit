@@ -665,7 +665,35 @@ void constructorReceivers() {
   check(returnedField, "directly returned construction has receiver storage");
 }
 
+static void aggregateInitializerPositions() {
+  for (bool cpp : {false, true}) {
+    CallGraphSession session;
+    {
+      auto ast = clang::tooling::buildASTFromCodeWithArgs(
+          "struct Pair { int x, y; };"
+          "int entry(void) { struct Pair a = {0}, b = {1, 2};"
+          "return a.x + b.y; }",
+          {cpp ? "-std=c++20" : "-std=c11"}, cpp ? "pair.cpp" : "pair.c");
+      check(ast && !ast->getDiagnostics().hasErrorOccurred(),
+            "parse aggregates");
+      session.addUnit(ast->getASTContext());
+    }
+    auto result = session.finalize({"entry"});
+    check(result && result->dataFlow, "finalize aggregate fixture");
+    const auto &graph = *result->dataFlow;
+    check(std::none_of(graph.gaps().begin(), graph.gaps().end(),
+                       [](const auto &gap) {
+                         return gap.kind == DataGapKind::UnsupportedEffect;
+                       }),
+          "aggregate initializer lost its declaration position");
+    for (const auto &node : graph.nodes())
+      if (node.kind == DataNodeKind::Value && node.position.body.isValid())
+        check(node.position.block.isValid(), "unpositioned aggregate value");
+  }
+}
+
 int main() {
+  aggregateInitializerPositions();
   constructorReceivers();
   uniqueGlobalStorage();
   entryObjectStorage();
