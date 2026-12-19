@@ -48,7 +48,47 @@ const DataNode *DataFlowGraph::node(DataNodeId id) const noexcept {
                                                      : nullptr;
 }
 
+void DataFlowGraph::addIntegerArgument(IntegerArgument fact) {
+  const auto *arg = node(fact.argument);
+  const auto *source = node(fact.source);
+  if (!arg || arg->kind != DataNodeKind::Argument || !source ||
+      source->position.body != arg->position.body ||
+      (!integerArguments_.empty() &&
+       integerArguments_.back().argument >= fact.argument))
+    throw std::invalid_argument("invalid or unordered integer argument");
+  integerArguments_.push_back(fact);
+}
+
+std::optional<IntegerArgument>
+DataFlowGraph::integerArgument(DataNodeId id) const {
+  const auto it = std::ranges::lower_bound(integerArguments_, id, {},
+                                           &IntegerArgument::argument);
+  if (it == integerArguments_.end() || it->argument != id)
+    return std::nullopt;
+  return *it;
+}
+
+void DataFlowGraph::addIntegerOperation(IntegerOperation fact) {
+  const auto *result = node(fact.result);
+  if (!result || result->kind != DataNodeKind::Value ||
+      fact.arity > fact.operands.size())
+    throw std::invalid_argument("invalid integer operation");
+  for (unsigned i = 0; i < fact.arity; ++i) {
+    const auto *source = node(fact.operands[i].source);
+    if (!source || source->position.body != result->position.body)
+      throw std::invalid_argument("invalid integer operand");
+  }
+  integerOperations_.push_back(fact);
+}
+
+const IntegerOperation *DataFlowGraph::integerOperation(DataNodeId id) const {
+  const auto it = std::ranges::lower_bound(integerOperations_, id, {},
+                                           &IntegerOperation::result);
+  return it != integerOperations_.end() && it->result == id ? &*it : nullptr;
+}
+
 void DataFlowGraph::prepare() {
+  std::ranges::sort(integerOperations_, {}, &IntegerOperation::result);
   std::sort(edges_.begin(), edges_.end());
   edges_.erase(std::unique(edges_.begin(), edges_.end()), edges_.end());
   std::sort(gaps_.begin(), gaps_.end());

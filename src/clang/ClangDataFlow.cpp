@@ -1,4 +1,5 @@
 #include "ClangDataFlow.h"
+#include "clang/AST/ASTContext.h"
 #include "clang/AST/DeclCXX.h"
 #include "clang/AST/ExprCXX.h"
 
@@ -184,6 +185,9 @@ void ClangDataFlow::statement(const clang::Stmt *statement) {
     return;
   for (const auto *child : statement->children())
     valueEdge(child, event);
+  if (facts_.retainIntegerOperations && function_)
+    if (const auto *expr = llvm::dyn_cast<clang::Expr>(statement))
+      integerOperation(expr, event);
 }
 
 void ClangDataFlow::variable(const clang::VarDecl *variable) {
@@ -259,6 +263,144 @@ void ClangDataFlow::increment(const clang::UnaryOperator *expression) {
   memory(operand, event, true);
 }
 
+static IntegerType integerType(const clang::FunctionDecl &function,
+                               clang::QualType type) {
+  const bool boolean = type->isBooleanType();
+  return {boolean ? 1u : function.getASTContext().getIntWidth(type),
+          type->isSignedIntegerType(), boolean};
+}
+
+// Keep a single implicit integer conversion on each consuming occurrence.
+// Never collapse a chain of numeric conversions.
+std::optional<IntegerOperandT<std::uint32_t>>
+ClangDataFlow::integerOperand(const clang::Expr *arg) const {
+  if (!function_ || !arg || arg->isTypeDependent() ||
+      !arg->getType()->isIntegerType())
+    return std::nullopt;
+  const auto *source = arg->IgnoreParenImpCasts();
+  const auto id = expressionNode(source);
+  if (id == NoDataIndex || !source->getType()->isIntegerType())
+    return std::nullopt;
+  auto conversion = IntegerConversion::Identity;
+  auto *current = arg->IgnoreParens();
+  while (const auto *cast = llvm::dyn_cast<clang::ImplicitCastExpr>(current)) {
+    switch (cast->getCastKind()) {
+    case clang::CK_LValueToRValue:
+    case clang::CK_NoOp:
+      break;
+    case clang::CK_IntegralToBoolean:
+    case clang::CK_IntegralCast:
+      if (conversion != IntegerConversion::Identity)
+        return std::nullopt;
+      conversion = cast->getCastKind() == clang::CK_IntegralToBoolean
+                       ? IntegerConversion::ToBoolean
+                       : IntegerConversion::Integral;
+      break;
+    default:
+      return std::nullopt;
+    }
+    current = cast->getSubExpr()->IgnoreParens();
+  }
+  if (current != source || source->refersToBitField())
+    return std::nullopt;
+  return IntegerOperandT<std::uint32_t>{
+      id, integerType(*function_, source->getType()),
+      integerType(*function_, arg->getType()), conversion};
+}
+
+static std::optional<IntegerOpcode>
+binaryOpcode(clang::BinaryOperatorKind kind) {
+  switch (kind) {
+  case clang::BO_Add:
+    return IntegerOpcode::Add;
+  case clang::BO_Sub:
+    return IntegerOpcode::Subtract;
+  case clang::BO_Mul:
+    return IntegerOpcode::Multiply;
+  case clang::BO_Div:
+    return IntegerOpcode::Divide;
+  case clang::BO_Rem:
+    return IntegerOpcode::Remainder;
+  case clang::BO_And:
+    return IntegerOpcode::BitAnd;
+  case clang::BO_Or:
+    return IntegerOpcode::BitOr;
+  case clang::BO_Xor:
+    return IntegerOpcode::BitXor;
+  case clang::BO_Shl:
+    return IntegerOpcode::ShiftLeft;
+  case clang::BO_Shr:
+    return IntegerOpcode::ShiftRight;
+  case clang::BO_EQ:
+    return IntegerOpcode::Equal;
+  case clang::BO_NE:
+    return IntegerOpcode::NotEqual;
+  case clang::BO_LT:
+    return IntegerOpcode::Less;
+  case clang::BO_LE:
+    return IntegerOpcode::LessEqual;
+  case clang::BO_GT:
+    return IntegerOpcode::Greater;
+  case clang::BO_GE:
+    return IntegerOpcode::GreaterEqual;
+  default:
+    return std::nullopt;
+  }
+}
+
+void ClangDataFlow::integerOperation(const clang::Expr *expr,
+                                     std::uint32_t result) {
+  if (expr->isTypeDependent() || !expr->getType()->isIntegerType() ||
+      facts_.nodes[result].kind != DataNodeKind::Value)
+    return;
+  IntegerOperationT<std::uint32_t> op{
+      result, integerType(*function_, expr->getType()), IntegerOpcode::Literal};
+  if (const auto *literal = llvm::dyn_cast<clang::IntegerLiteral>(expr)) {
+    if (literal->getValue().getBitWidth() > 64)
+      return;
+    op.literal = literal->getValue().getZExtValue();
+  } else if (const auto *literal =
+                 llvm::dyn_cast<clang::CXXBoolLiteralExpr>(expr)) {
+    op.literal = literal->getValue();
+  } else if (const auto *unary = llvm::dyn_cast<clang::UnaryOperator>(expr)) {
+    switch (unary->getOpcode()) {
+    case clang::UO_Plus:
+      op.opcode = IntegerOpcode::Plus;
+      break;
+    case clang::UO_Minus:
+      op.opcode = IntegerOpcode::Negate;
+      break;
+    case clang::UO_LNot:
+      op.opcode = IntegerOpcode::LogicalNot;
+      break;
+    case clang::UO_Not:
+      op.opcode = IntegerOpcode::BitNot;
+      break;
+    default:
+      return;
+    }
+    const auto arg = integerOperand(unary->getSubExpr());
+    if (!arg)
+      return;
+    op.operands[0] = *arg;
+    op.arity = 1;
+  } else if (const auto *binary = llvm::dyn_cast<clang::BinaryOperator>(expr)) {
+    const auto code = binaryOpcode(binary->getOpcode());
+    if (!code)
+      return;
+    const auto left = integerOperand(binary->getLHS());
+    const auto right = integerOperand(binary->getRHS());
+    if (!left || !right)
+      return;
+    op.opcode = *code;
+    op.operands = {*left, *right};
+    op.arity = 2;
+  } else {
+    return;
+  }
+  facts_.integerOperations.push_back(op);
+}
+
 void ClangDataFlow::call(const clang::Expr *expression, CallSiteId site,
                          std::span<const clang::Expr *const> arguments,
                          std::vector<std::uint32_t> pointers,
@@ -291,6 +433,11 @@ void ClangDataFlow::call(const clang::Expr *expression, CallSiteId site,
       facts_.gaps.push_back({facts_.nodes[result].position,
                              DataGapKind::UnsupportedEffect, site});
     valueEdge(arg, argument);
+    if (facts_.retainIntegerArguments)
+      if (const auto operand = integerOperand(arg))
+        facts_.integerArguments.push_back({argument, operand->source,
+                                           operand->from, operand->to,
+                                           operand->conversion});
     const auto i = call.arguments.size();
     if (arg && arg->getType()->isPointerType() && i < call.pointers.size()) {
       if (arg->getType()->isFunctionPointerType())

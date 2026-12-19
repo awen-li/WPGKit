@@ -91,6 +91,9 @@ private:
   void memory(const clang::Expr *expression, std::uint32_t event, bool write);
   void read(const clang::DeclRefExpr *expression, std::uint32_t event);
   void valueEdge(const clang::Stmt *source, std::uint32_t target);
+  std::optional<IntegerOperandT<std::uint32_t>>
+  integerOperand(const clang::Expr *arg) const;
+  void integerOperation(const clang::Expr *expr, std::uint32_t result);
   void callReceiver(const clang::Expr *expression, DataCall &call);
   FunctionDataFlow &facts_;
   const LocalDataFlow &locals_;

@@ -1,6 +1,7 @@
 #include "CallGraphPTA.h"
 #include "DataFlowGraph.h"
 #include "InterCFG.h"
+#include "ProjectionFingerprint.h"
 #include "clang/Frontend/ASTUnit.h"
 #include "clang/Tooling/Tooling.h"
 #include <algorithm>
@@ -17,18 +18,19 @@ void check(bool value, const char *message) {
   }
 }
 
-void add(CallGraphSession &session, const char *code) {
-  auto ast = clang::tooling::buildASTFromCodeWithArgs(code, {"-std=c++20"},
-                                                      "data.cpp");
+void add(CallGraphSession &session, const char *code, bool c = false) {
+  auto ast = clang::tooling::buildASTFromCodeWithArgs(
+      code, {c ? "-std=c11" : "-std=c++20"}, c ? "data.c" : "data.cpp");
   check(ast && !ast->getDiagnostics().hasErrorOccurred(),
         "parse data-flow fixture");
   session.addUnit(ast->getASTContext());
 }
 
-CallGraphResult fixture(const char *code, AnalysisOptions options = {}) {
+CallGraphResult fixture(const char *code, AnalysisOptions options = {},
+                        bool c = false) {
   CallGraphSession session(nullptr, {}, {}, options);
-  add(session,
-      code); // AST destroyed before either fixed point or DFG construction.
+  add(session, code,
+      c); // AST destroyed before either fixed point or DFG construction.
   auto result = session.finalize({"entry"});
   if (!result) {
     std::cerr << llvm::toString(result.takeError());
@@ -692,7 +694,179 @@ static void aggregateInitializerPositions() {
   }
 }
 
+static void integerArguments() {
+  constexpr auto code = R"(
+    struct Bits { unsigned n : 3; };
+    void consume(int a, _Bool b, int c, int d, _Bool e, _Bool f,
+                 unsigned char g, int *p, _Bool h, _Bool i, _Bool j) {}
+    void entry(int x, int *p, struct Bits bits) {
+      consume(x, x, x, !7, !7, !(unsigned char)256, x, p, p, bits.n, (unsigned char)x);
+    }
+  )";
+  AnalysisOptions options;
+  options.retainIntegerArguments = true;
+  const auto baseline = fixture(code, {}, true);
+  const auto projected = fixture(code, options, true);
+  const auto &graph = *projected.dataFlow;
+  const auto args = nodes(projected, DataNodeKind::Argument);
+  check(args.size() == 11 && graph.integerArguments().size() == 8,
+        "scalar argument inventory");
+  check(baseline.dataFlow->integerArguments().empty() &&
+            !baseline.dataFlow->integerArgument(args.front()) &&
+            !graph.integerArgument({}),
+        "disabled or invalid scalar query");
+  check(projection_test::fingerprint(baseline,
+                                     baseline.dataFlow->nodes().size()) ==
+            projection_test::fingerprint(projected, graph.nodes().size()),
+        "scalar projection changed graph");
+  const IntegerType integer{32, true, false}, boolean{1, false, true},
+      byte{8, false, false};
+  for (auto id : args) {
+    const auto slot = graph.node(id)->slot;
+    const auto fact = graph.integerArgument(id);
+    if (slot == 7 || slot == 8 || slot == 9) {
+      check(!fact, "pointer or bit-field conversion must remain unavailable");
+      continue;
+    }
+    check(fact && fact->argument == id && graph.node(fact->source) &&
+              !graph.integerArgument(fact->source),
+          "argument/source identity");
+    const auto incoming = graph.incoming(id);
+    check(std::any_of(incoming.begin(), incoming.end(),
+                      [&](auto e) {
+                        return e.kind == DataEdgeKind::Value &&
+                               e.source == fact->source;
+                      }),
+          "source must be the existing value predecessor");
+    const bool truth = slot == 1 || slot == 4 || slot == 5 || slot == 10;
+    const auto conversion = truth       ? IntegerConversion::ToBoolean
+                            : slot == 6 ? IntegerConversion::Integral
+                                        : IntegerConversion::Identity;
+    check(fact->conversion == conversion &&
+              fact->from == (slot == 10 ? byte : integer) &&
+              fact->to == (truth       ? boolean
+                           : slot == 6 ? byte
+                                       : integer),
+          "wrong scalar conversion or width");
+  }
+  const auto cpp =
+      fixture("void f(bool, int) {} void entry(int x) { f(x, x); }", options);
+  check(cpp.dataFlow->integerArguments().size() == 2 &&
+            cpp.dataFlow->integerArguments()[0].conversion ==
+                IntegerConversion::ToBoolean &&
+            cpp.dataFlow->integerArguments()[1].conversion ==
+                IntegerConversion::Identity,
+        "C++ mixed arguments");
+}
+
+static void integerOperations() {
+  constexpr auto code = R"(
+    void consume(int a, int b, _Bool c, int d, int e, int f, int g) {}
+    void entry(unsigned char x, int y, int *p) {
+      consume(17 - 3, x + x, !7, y && x, (int)(unsigned char)y,
+              p == 0, (9 - 2) * 4);
+    }
+  )";
+  AnalysisOptions options;
+  options.retainIntegerOperations = true;
+  const auto baseline = fixture(code, {}, true);
+  const auto only = fixture(code, options, true);
+  options.retainIntegerArguments = true;
+  const auto result = fixture(code, options, true);
+  const auto &g = *result.dataFlow;
+  check(baseline.dataFlow->integerOperations().empty() &&
+            only.dataFlow->integerArguments().empty() &&
+            only.dataFlow->integerOperations().size() ==
+                g.integerOperations().size(),
+        "independent integer projections");
+  check(projection_test::fingerprint(baseline,
+                                     baseline.dataFlow->nodes().size()) ==
+            projection_test::fingerprint(result, g.nodes().size()),
+        "operation projection changed graph");
+  std::size_t last = 0;
+  for (const auto &op : g.integerOperations()) {
+    check(op.result.value() > last && g.integerOperation(op.result) == &op,
+          "operation ordering and lookup");
+    last = op.result.value();
+    const auto inputs = g.incoming(op.result);
+    for (unsigned i = 0; i < op.arity; ++i)
+      check(std::any_of(inputs.begin(), inputs.end(),
+                        [&](const auto &edge) {
+                          return edge.kind == DataEdgeKind::Value &&
+                                 edge.source == op.operands[i].source;
+                        }),
+            "operation invented a dependency");
+  }
+  const auto args = nodes(result, DataNodeKind::Argument);
+  check(args.size() == 7 && !g.integerOperation({}), "argument inventory");
+  const auto operation = [&](unsigned slot) {
+    const auto arg = g.integerArgument(args.at(slot));
+    check(arg && g.node(arg->argument)->slot == slot, "missing input slot");
+    return g.integerOperation(arg->source);
+  };
+  const auto literal = [&](DataNodeId source, unsigned value) {
+    const auto *op = g.integerOperation(source);
+    return op && op->opcode == IntegerOpcode::Literal && !op->arity &&
+           op->literal == value;
+  };
+  const auto *sub = operation(0);
+  check(sub && sub->opcode == IntegerOpcode::Subtract && sub->arity == 2 &&
+            literal(sub->operands[0].source, 17) &&
+            literal(sub->operands[1].source, 3),
+        "subtraction lost source order");
+  const auto *sum = operation(1);
+  check(sum && sum->opcode == IntegerOpcode::Add && sum->arity == 2,
+        "repeated operand lost");
+  for (const auto &use : sum->operands)
+    check(use.from == IntegerType{8, false, false} &&
+              use.to == IntegerType{32, true, false} &&
+              use.conversion == IntegerConversion::Integral,
+          "integer promotion lost");
+  const auto *neg = operation(2);
+  check(neg && neg->opcode == IntegerOpcode::LogicalNot && neg->arity == 1 &&
+            literal(neg->operands[0].source, 7) && !neg->type.isBoolean &&
+            g.integerArgument(args[2])->conversion ==
+                IntegerConversion::ToBoolean,
+        "C logical negation and use conversion conflated");
+  check(!operation(3) && !operation(4) && !operation(5),
+        "unsupported operation must remain absent");
+  const auto *mul = operation(6);
+  check(mul && mul->opcode == IntegerOpcode::Multiply && mul->arity == 2 &&
+            literal(mul->operands[1].source, 4),
+        "nested product");
+  const auto *inner = g.integerOperation(mul->operands[0].source);
+  check(inner && inner->opcode == IntegerOpcode::Subtract &&
+            literal(inner->operands[0].source, 9) &&
+            literal(inner->operands[1].source, 2),
+        "nested operand identity");
+}
+
+static void cppIntegerOperations() {
+  const auto result = fixture(R"(
+    struct Flag {};
+    int operator+(Flag, Flag) { return 42; }
+    void consume(int, bool) {}
+    void entry(Flag f, int x) { consume(f + f, !x); }
+  )",
+                              {.retainIntegerOperations = true});
+  bool seen = false;
+  for (const auto &op : result.dataFlow->integerOperations()) {
+    check(op.opcode != IntegerOpcode::Add,
+          "overloaded operator treated as built-in");
+    if (op.opcode == IntegerOpcode::LogicalNot) {
+      check(op.type.isBoolean && op.arity == 1 &&
+                op.operands[0].conversion == IntegerConversion::ToBoolean,
+            "C++ truth conversion lost");
+      seen = true;
+    }
+  }
+  check(seen, "C++ negation absent");
+}
+
 int main() {
+  integerOperations();
+  cppIntegerOperations();
+  integerArguments();
   aggregateInitializerPositions();
   constructorReceivers();
   uniqueGlobalStorage();

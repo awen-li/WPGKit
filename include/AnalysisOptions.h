@@ -25,6 +25,10 @@ struct AnalysisOptions final {
   bool retainPointerTargets = false;
   // Independently retain callable identities for function-pointer arguments.
   bool retainCallableTargets = false;
+  // Retain integer call argument conversions on existing DFG identities.
+  bool retainIntegerArguments = false;
+  // Retain selected built-in integer operations independently of call facts.
+  bool retainIntegerOperations = false;
 };
 
 } // namespace wpgkit

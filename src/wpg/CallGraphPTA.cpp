@@ -384,7 +384,9 @@ public:
         observe_(std::move(observe)), interCFG_(std::make_shared<InterCFG>()),
         rootSelection_(options.rootDefinitions),
         retainPointerTargets_(options.retainPointerTargets),
-        retainCallableTargets_(options.retainCallableTargets) {
+        retainCallableTargets_(options.retainCallableTargets),
+        retainIntegerArguments_(options.retainIntegerArguments),
+        retainIntegerOperations_(options.retainIntegerOperations) {
     if (!models_.isEmpty())
       modelEffects_.emplace(pta_);
   }
@@ -689,6 +691,8 @@ private:
       externalStorage_; // Globals and merged field storage.
   bool retainPointerTargets_ = false;
   bool retainCallableTargets_ = false;
+  bool retainIntegerArguments_ = false;
+  bool retainIntegerOperations_ = false;
   bool finalized_ = false;
   bool globalFallbackApplied_ = false;
   bool globalUnknownObserved_ = false;
@@ -2324,6 +2328,8 @@ void Engine::extractFunctionFacts(const clang::FunctionDecl &definition,
     body.data = std::make_unique<FunctionDataFlow>();
     body.data->retainPointerTargets = retainPointerTargets_;
     body.data->retainCallableTargets = retainCallableTargets_;
+    body.data->retainIntegerArguments = retainIntegerArguments_;
+    body.data->retainIntegerOperations = retainIntegerOperations_;
   }
   const BodyId id{cfgs_.size() + 1};
   localFlow_.emplace(

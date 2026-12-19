@@ -76,6 +76,8 @@ private:
   static void releaseLocalFacts(FunctionDataFlow &facts) {
     std::vector<DataNode>().swap(facts.nodes);
     decltype(facts.pointerValues)().swap(facts.pointerValues);
+    decltype(facts.integerArguments)().swap(facts.integerArguments);
+    decltype(facts.integerOperations)().swap(facts.integerOperations);
     decltype(facts.values)().swap(facts.values);
     decltype(facts.uses)().swap(facts.uses);
     decltype(facts.memory)().swap(facts.memory);
@@ -103,6 +105,20 @@ private:
     const auto base = graph->nodes().size() + 1;
     bodies.emplace(input.body, Body{&facts, base});
     graph->addBody(input.body, facts.nodes);
+    for (const auto &local : facts.integerOperations) {
+      IntegerOperation op{graph->localNode(input.body, local.result),
+                          local.type, local.opcode, local.arity, local.literal};
+      for (unsigned i = 0; i < local.arity; ++i) {
+        const auto &arg = local.operands.at(i);
+        op.operands[i] = {graph->localNode(input.body, arg.source), arg.from,
+                          arg.to, arg.conversion};
+      }
+      graph->addIntegerOperation(op);
+    }
+    for (const auto &arg : facts.integerArguments)
+      graph->addIntegerArgument({graph->localNode(input.body, arg.argument),
+                                 graph->localNode(input.body, arg.source),
+                                 arg.from, arg.to, arg.conversion});
     if (retain || callables)
       for (const auto &value : facts.pointerValues) {
         if (value.data >= facts.nodes.size())

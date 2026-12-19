@@ -1,8 +1,10 @@
 #pragma once
 
 #include "GraphIds.h"
+#include <array>
 #include <map>
 #include <memory>
+#include <optional>
 #include <span>
 #include <vector>
 
@@ -127,6 +129,63 @@ struct CallableTargets final {
   }
 };
 
+// Scalar widths are value representation widths (bool is one bit).
+struct IntegerType final {
+  std::uint32_t bits;
+  bool isSigned, isBoolean;
+  auto operator<=>(const IntegerType &) const = default;
+};
+
+enum class IntegerConversion : std::uint8_t { Identity, Integral, ToBoolean };
+
+struct IntegerArgument final {
+  DataNodeId argument, source;
+  IntegerType from, to;
+  IntegerConversion conversion;
+};
+
+enum class IntegerOpcode : std::uint8_t {
+  Literal,
+  Plus,
+  Negate,
+  LogicalNot,
+  BitNot,
+  Add,
+  Subtract,
+  Multiply,
+  Divide,
+  Remainder,
+  BitAnd,
+  BitOr,
+  BitXor,
+  ShiftLeft,
+  ShiftRight,
+  Equal,
+  NotEqual,
+  Less,
+  LessEqual,
+  Greater,
+  GreaterEqual
+};
+
+// Operand slots follow source syntax, not evaluation order or DFG edge order.
+template <class Id> struct IntegerOperandT final {
+  Id source;
+  IntegerType from, to;
+  IntegerConversion conversion;
+};
+
+template <class Id> struct IntegerOperationT final {
+  Id result;
+  IntegerType type;
+  IntegerOpcode opcode;
+  std::uint8_t arity = 0;
+  std::uint64_t literal = 0; // Raw bits only for Literal.
+  std::array<IntegerOperandT<Id>, 2> operands{};
+};
+
+using IntegerOperation = IntegerOperationT<DataNodeId>;
+
 struct PointerProjectionStats final {
   std::size_t values = 0, sets = 0, targets = 0, addedNodes = 0;
   // Vector capacities + record object; excludes allocator overhead/shared_ptr
@@ -155,6 +214,26 @@ public:
 
   void addGap(DataGap gap) {
     gaps_.push_back(gap);
+  }
+
+  // Append in argument ID order. No new graph nodes or edges.
+  void addIntegerArgument(IntegerArgument fact);
+  // Absence means disabled, unsupported, or not an argument. A conversion
+  // describes this use only and makes no claim about the source value.
+  [[nodiscard]] std::optional<IntegerArgument>
+  integerArgument(DataNodeId argument) const;
+
+  [[nodiscard]] std::span<const IntegerArgument> integerArguments() const {
+    return integerArguments_;
+  }
+
+  void addIntegerOperation(IntegerOperation fact);
+  // Query after prepare(). Missing facts are not identity operations.
+  [[nodiscard]] const IntegerOperation *
+  integerOperation(DataNodeId result) const;
+
+  [[nodiscard]] std::span<const IntegerOperation> integerOperations() const {
+    return integerOperations_;
   }
 
   void prepare(); // Sort/deduplicate and build the reverse query index once.
@@ -207,6 +286,8 @@ private:
     std::size_t addedNodes = 0;
   };
 
+  std::vector<IntegerArgument> integerArguments_;
+  std::vector<IntegerOperation> integerOperations_;
   std::shared_ptr<const Projection<DataNodeId>> pointers_;
   std::shared_ptr<const Projection<FunctionId>> callables_;
   struct BodyRange {

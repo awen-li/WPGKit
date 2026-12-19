@@ -45,11 +45,29 @@ int main(int argc, char **argv) {
   // Exercise the new public query from relocated static/shared installations.
   auto pointers = wpgkit::CallGraphPTA::runFiles(
       {argv[2]}, argv[1], {"pointer_entry"}, nullptr, {}, {},
-      {.retainPointerTargets = true});
+      {.retainPointerTargets = true,
+       .retainIntegerArguments = true,
+       .retainIntegerOperations = true});
   if (!pointers) {
     std::cerr << llvm::toString(pointers.takeError()) << '\n';
     return 1;
   }
+  const auto arguments = pointers->dataFlow->integerArguments();
+  if (arguments.size() != 1)
+    return 1;
+  const auto flag =
+      pointers->dataFlow->integerArgument(arguments.front().argument);
+  if (!flag || flag->conversion != wpgkit::IntegerConversion::ToBoolean ||
+      !pointers->dataFlow->node(flag->source))
+    return 1;
+  const auto *op = pointers->dataFlow->integerOperation(flag->source);
+  if (!op || op->opcode != wpgkit::IntegerOpcode::Subtract || op->arity != 2)
+    return 1;
+  const auto *rhs =
+      pointers->dataFlow->integerOperation(op->operands[1].source);
+  if (!rhs || rhs->opcode != wpgkit::IntegerOpcode::Literal ||
+      rhs->literal != 1)
+    return 1;
   bool checkedPointer = false;
   for (std::size_t i = 0; i < pointers->dataFlow->nodes().size(); ++i) {
     if (pointers->dataFlow->nodes()[i].kind != wpgkit::DataNodeKind::Return)

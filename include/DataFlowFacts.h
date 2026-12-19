@@ -39,6 +39,17 @@ struct FunctionDataFlow final {
     bool callableArgument = false;
   };
 
+  struct LocalIntegerArgument {
+    std::uint32_t argument, source;
+    IntegerType from, to;
+    IntegerConversion conversion;
+  };
+
+  bool retainIntegerOperations = false;
+  std::vector<IntegerOperationT<std::uint32_t>> integerOperations;
+  bool retainIntegerArguments = false;
+  std::vector<LocalIntegerArgument> integerArguments;
+
   bool retainCallableTargets = false;
   bool retainPointerTargets = false;
   std::vector<PointerValue> pointerValues;

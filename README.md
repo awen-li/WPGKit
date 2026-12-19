@@ -258,6 +258,59 @@ entry is a single measurement, not an average over repeated trials.
   constructs. `closedWithinInputs()` is not a proof of full C++ soundness or
   linked-program closure.
 
+## Optional integer argument facts
+
+Set `AnalysisOptions::retainIntegerArguments` before creating a session.
+The default is off. Use `dataFlow->integerArgument(id)` for a single
+argument node or `integerArguments()` for a borrowed span in node order.
+Keep the owning graph alive while using that span. Match IDs only within
+the same graph. Rebuild clients and libraries together.
+
+Each fact identifies an existing argument node, its existing value source,
+the integer types before and after implicit conversion, and the conversion
+kind. Boolean width is one bit. `ToBoolean` denotes a nonzero test.
+`Integral` describes an implicit integer cast. `Identity` describes a use
+without numeric conversion. An explicit cast remains part of the source
+expression. For example, passing `(unsigned char)x` to a Boolean parameter
+starts from the converted byte. No concrete value, reachability or
+evaluation of the source expression is implied.
+
+Missing facts include disabled retention, noninteger inputs, bit-field
+reads and unsupported cast chains. Never assume identity from absence.
+The projection uses the existing body extraction pass and adds no DFG
+nodes or edges.
+
+## Optional integer operations
+
+Enable `AnalysisOptions::retainIntegerOperations` to retain local
+expression facts during the existing body visit. It defaults to off and
+is independent of `retainIntegerArguments`. Enable both to follow an
+argument's source into its defining expression.
+
+After finalization, `dataFlow->integerOperation(result)` returns a
+borrowed pointer or null. `integerOperations()` enumerates retained
+facts in result ID order. Keep the graph alive. Use only the first
+`arity` entries of `operands`. They preserve syntactic positions, including
+repeated inputs. They do not specify evaluation order. Each input names
+an existing DFG source and describes the same limited implicit conversions
+as integer arguments. A conversion belongs to its use. For example, a C
+logical negation produces an integer which may then be converted to
+`_Bool` at a call.
+
+Supported facts cover integer literals up to 64 bits (raw bits), Boolean
+literals, built-in unary plus, minus, logical and bitwise negation, binary
+integer arithmetic, shifts, bitwise operations and comparisons. Missing
+operations include explicit cast evaluation, short-circuit operators,
+assignments and overloaded calls. A supported operation may have an
+unsupported operand producer. Absence supplies no result value.
+
+The records describe syntax and types only. Consumers must still qualify
+reachability, value evidence, side effects, language-specific overflow
+and undefined behavior. The projection adds no graph nodes, performs no
+constant folding and retains no compiler objects. The optional operation
+vector grows with retained expressions. No large-program cost claim is
+made.
+
 ## Optional callable evidence
 
 Set `AnalysisOptions::retainCallableTargets` before creating a session.

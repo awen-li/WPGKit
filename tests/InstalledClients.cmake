@@ -23,7 +23,8 @@ run("${CMAKE_COMMAND}" -S "${CLIENT_DIR}" -B "${WORK_DIR}/client-build"
   "-DCMAKE_BUILD_TYPE=${CONFIG}")
 run("${CMAKE_COMMAND}" --build "${WORK_DIR}/client-build" --config "${CONFIG}" -j 2)
 file(WRITE "${WORK_DIR}/fixture.cpp"
-  "int object; int *pointer_entry() { return &object; }\n"
+  "void record_flag(bool) {}\n"
+  "int object; int *pointer_entry() { record_flag(object - 1); return &object; }\n"
   "void target() {} void alternate() {} void relay(void (*f)()) { f(); }\n"
   "struct Callbacks { void (*left)(); void (*right)(); };\n"
   "void entry() { Callbacks callbacks{target, alternate}; relay(callbacks.left); }\n")
