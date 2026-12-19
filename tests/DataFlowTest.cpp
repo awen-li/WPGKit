@@ -180,6 +180,26 @@ void scalarUpdates() {
   check(path(*captured.dataFlow, capturedInputs.at(0), capturedOutput) &&
             !path(*captured.dataFlow, capturedInputs.at(1), capturedOutput),
         "postfix pointer result retains the incoming dependency after overwrite");
+  for (const auto *update : {"*++p", "*p++", "*--p", "*p--"}) {
+    const auto source =
+        std::string("int entry(int *a,int *b){int *p=a; int old=") + update +
+        "; p=b; return old;}";
+    const auto read = fixture(source.c_str());
+    const auto inputs = nodes(read, DataNodeKind::Parameter);
+    const auto output = nodes(read, DataNodeKind::Return).at(0);
+    check(path(*read.dataFlow, inputs.at(0), output) &&
+              !path(*read.dataFlow, inputs.at(1), output),
+          "dereferenced pointer update captures the old input dependency");
+    const auto replacement =
+        std::string("int *entry(int *a,int *b){int *p=a; int old=") + update +
+        "; p=b; return p;}";
+    const auto overwritten = fixture(replacement.c_str());
+    const auto parameters = nodes(overwritten, DataNodeKind::Parameter);
+    const auto result = nodes(overwritten, DataNodeKind::Return).at(0);
+    check(!path(*overwritten.dataFlow, parameters.at(0), result) &&
+              path(*overwritten.dataFlow, parameters.at(1), result),
+          "dereference does not prevent a subsequent pointer definition kill");
+  }
 }
 
 void singleArgumentUpdate() {

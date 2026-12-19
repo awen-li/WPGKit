@@ -210,6 +210,12 @@ private:
       stmt = parent;
       parent = parents_.getParent(parent);
     }
+    // Dereference has one operand: consuming an updated pointer introduces no
+    // competing evaluation. Still validate the enclosing expression's order.
+    if (const auto *unary =
+            llvm::dyn_cast_or_null<clang::UnaryOperator>(parent);
+        unary && unary->getOpcode() == clang::UO_Deref)
+      return sequenced(unary);
     // C++17 sequences the callee/receiver before its argument. With one
     // by-value argument there is no competing argument evaluation; the local
     // candidate audit still rejects every address escape or reference use.
