@@ -5,12 +5,12 @@
 #include "clang/AST/ExprCXX.h"
 
 namespace wpgkit {
-namespace {
 
-BlockId blockId(const clang::CFGBlock &block) {
+BlockId ClangCFGLifter::blockId(const clang::CFGBlock &block) {
   return BlockId{static_cast<std::uint64_t>(block.getBlockID()) + 1};
 }
 
+namespace {
 bool hasCallSplit(const clang::CFGBlock &block) {
   // Clang CFGBuilder::VisitCallExpr creates the normal successor first, then
   // the EH successor. Restrict this annotation to its returning-call shape.

@@ -976,7 +976,46 @@ void integralConversionNodes() {
         "conversion dependencies survive AST release");
 }
 
+void referenceBindingNodes() {
+  std::set<std::uint32_t> bindings;
+  const auto program = fixture(
+      "long entry(long *p) { auto &r = *p; auto &s = r; s = 9; return r; }", {},
+      [&](const clang::FunctionDecl &, const clang::CFG &, BodyId,
+          const ClangDataFlow &data, const LocalDataFlow &) {
+        return FunctionFactObserver::result_type{[&](const clang::CFGElement
+                                                         &element,
+                                                     CFGPosition, CallSiteId) {
+          const auto statement = element.getAs<clang::CFGStmt>();
+          const auto *decls =
+              statement ? llvm::dyn_cast<clang::DeclStmt>(statement->getStmt())
+                        : nullptr;
+          if (!decls)
+            return;
+          for (const auto *decl : decls->decls()) {
+            const auto *var = llvm::dyn_cast<clang::VarDecl>(decl);
+            if (!var || !var->getType()->isReferenceType())
+              continue;
+            const auto binding = data.variableNode(var);
+            check(
+                binding != NoDataIndex &&
+                    binding != data.expressionNode(var->getInit()) &&
+                    bindings.insert(binding).second,
+                "each reference binding is distinct from its initializer value");
+          }
+        }};
+      });
+  check(
+      bindings.size() == 2 && !program.dataFlow->gaps().empty() &&
+          std::all_of(program.dataFlow->gaps().begin(),
+                      program.dataFlow->gaps().end(),
+                      [](const auto &gap) {
+                        return gap.kind == DataGapKind::UnknownAddress;
+                      }),
+      "reference binding retains conservative uncertainty for an unconstrained input pointer");
+}
+
 int main() {
+  referenceBindingNodes();
   integralConversionNodes();
   uninitializedOutputStorage();
   aggregateMetadataFootprints();

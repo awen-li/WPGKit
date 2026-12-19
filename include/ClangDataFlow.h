@@ -100,7 +100,7 @@ private:
   Storage storage_;
   Storage capture_;
   std::map<const clang::VarDecl *, std::uint32_t> captures_;
-  std::map<const clang::VarDecl *, std::uint32_t> uninitialized_;
+  std::map<const clang::VarDecl *, std::uint32_t> localBindings_;
   std::map<const clang::Stmt *, std::uint32_t> nodes_;
   std::set<const clang::Stmt *> observed_;
   std::map<CallSiteId, std::size_t> calls_;

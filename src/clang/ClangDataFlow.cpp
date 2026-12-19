@@ -45,7 +45,7 @@ const DataCall *ClangDataFlow::callFacts(CallSiteId site) const {
 
 std::uint32_t
 ClangDataFlow::variableNode(const clang::VarDecl *variable) const {
-  if (const auto found = uninitialized_.find(variable); found != uninitialized_.end())
+  if (const auto found = localBindings_.find(variable); found != localBindings_.end())
     return found->second;
   if (const auto found = captures_.find(variable); found != captures_.end())
     return found->second;
@@ -201,12 +201,18 @@ void ClangDataFlow::variable(const clang::VarDecl *variable) {
     if (variable->hasLocalStorage() && !locals_.refines(variable))
         if (const auto position = locals_.declarationPosition(variable)) {
           const auto event = facts_.addNode({*position, DataNodeKind::Definition, 0});
-          uninitialized_.emplace(variable, event);
+          localBindings_.emplace(variable, event);
           facts_.memory.push_back({event, storage_(variable), false, true});
         }
     return;
   }
   const auto value = node(variable->getInit());
+  if (variable->getType()->isReferenceType()) {
+    const auto binding = facts_.addNode(
+        {facts_.nodes[value].position, DataNodeKind::Definition, 0});
+    localBindings_.emplace(variable, binding);
+    facts_.values.emplace_back(value, binding);
+  }
   if (const auto definition = locals_.initialize(variable).data) {
     facts_.values.emplace_back(value, *definition);
   } else {
