@@ -237,6 +237,16 @@ std::uint32_t ClangDataFlow::fieldNode(const clang::Expr *initializer) const {
   return found == fields_.end() ? NoDataIndex : found->second;
 }
 
+void ClangDataFlow::constructedField(std::uint32_t address,
+                                     const clang::Expr *expression) {
+  const auto result = node(expression);
+  const auto field =
+      facts_.addNode({facts_.nodes[result].position, DataNodeKind::Value, 0});
+  facts_.memory.push_back({field, address, true, false});
+  facts_.values.emplace_back(result, field);
+  projectedObjects_[expression].push_back(field);
+}
+
 void ClangDataFlow::copyField(std::uint32_t source, std::uint32_t destination,
                               const clang::Expr *expression, bool topLevel) {
   const auto position = facts_.nodes[node(expression)].position;
@@ -246,7 +256,7 @@ void ClangDataFlow::copyField(std::uint32_t source, std::uint32_t destination,
   facts_.memory.push_back({write, destination, true, true});
   facts_.values.emplace_back(read, write);
   copies_[expression].emplace_back(read, write);
-  if (topLevel) copiedObjects_[expression].push_back(write);
+  if (topLevel) projectedObjects_[expression].push_back(write);
 }
 
 std::span<const std::pair<std::uint32_t, std::uint32_t>>

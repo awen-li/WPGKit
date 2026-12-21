@@ -583,7 +583,10 @@ private:
   Andersen::Node addressOf(const clang::Expr *expr, FunctionId caller);
   Andersen::Node recordArgument(const clang::Expr *expr, FunctionId caller);
   Andersen::Node temporaryRecord(const clang::Expr *expr, FunctionId caller);
-  void constructionReceiver(std::size_t site, Andersen::Node address);
+  void constructionReceiver(std::size_t site, Andersen::Node address,
+                            const clang::CXXConstructExpr *expression);
+  void projectConstructedFields(Andersen::Node, const clang::CXXRecordDecl &,
+                                const clang::Expr *);
   Andersen::Node value(const clang::Expr *expr, FunctionId caller);
   Andersen::Node extractValue(const clang::Expr *expr, FunctionId caller);
   Andersen::Node expressionValue(const clang::Expr *expr, FunctionId caller);
@@ -1029,7 +1032,7 @@ Andersen::Node Engine::temporaryRecord(const clang::Expr *expr,
                                           constructed->arg_end());
     const auto index =
         site(expr, constructed->getConstructor(), std::move(args), caller);
-    constructionReceiver(index, address);
+    constructionReceiver(index, address, constructed);
     if (constructed->getConstructor()->isTrivial() &&
         constructed->getConstructor()->isCopyOrMoveConstructor() &&
         constructed->getNumArgs() == 1)
@@ -1062,11 +1065,32 @@ Andersen::Node Engine::recordArgument(const clang::Expr *expr,
   return address;
 }
 
-void Engine::constructionReceiver(std::size_t site, Andersen::Node address) {
+void Engine::projectConstructedFields(Andersen::Node address,
+                                      const clang::CXXRecordDecl &record,
+                                      const clang::Expr *expression) {
+  if (record.isUnion() || record.getNumBases())
+    return;
+  for (const auto *field : record.fields()) {
+    const auto location = pta_.project(address, nodeFor(field));
+    if (const auto *nested = field->getType()->getAsCXXRecordDecl())
+      projectConstructedFields(location, *nested, expression);
+    else
+      dataCapture_->constructedField(location, expression);
+  }
+}
+
+void Engine::constructionReceiver(std::size_t site, Andersen::Node address,
+                                  const clang::CXXConstructExpr *expression) {
   sites_[site].receiver = address;
   sites_[site].localConstruction = true;
-  if (dataCapture_)
+  if (dataCapture_) {
     dataCapture_->constructionReceiver(CallSiteId{site + 1}, address);
+    if (!expression->getConstructor()->isCopyOrMoveConstructor()) {
+      dataCapture_->beginObjectProjection(expression);
+      projectConstructedFields(
+          address, *expression->getConstructor()->getParent(), expression);
+    }
+  }
 }
 
 Andersen::Node Engine::value(const clang::Expr *expr, FunctionId caller) {
@@ -1269,7 +1293,7 @@ void Engine::invalidatePointer(const clang::Expr *left, const char *reason,
 void Engine::copyAggregate(Andersen::Node destination, Andersen::Node source,
                            const clang::CXXRecordDecl &record,
                            const clang::Expr *expression, bool topLevel) {
-  if (dataCapture_ && topLevel) dataCapture_->beginCopy(expression);
+  if (dataCapture_ && topLevel) dataCapture_->beginObjectProjection(expression);
   if (record.isUnion() || record.getNumBases()) {
     pta_.havoc(destination);
     // Retain conservative base effects, while exposing the direct fields when
@@ -2075,7 +2099,7 @@ bool Engine::Body::VisitVarDecl(clang::VarDecl *decl) {
     const auto site = constructionSite(construct);
     const auto address = engine_.pta_.addNode();
     engine_.pta_.address(address, engine_.nodeFor(decl));
-    engine_.constructionReceiver(site, address);
+    engine_.constructionReceiver(site, address, construct);
   }
   if (engine_.dataCapture_)
     engine_.dataCapture_->variable(decl);
@@ -2307,7 +2331,7 @@ void Engine::extractBody(const clang::FunctionDecl &definition,
           std::vector<const clang::Expr *> args(call->arg_begin(), call->arg_end());
           const auto index = site(call, call->getConstructor(), std::move(args), function);
           // Base subobjects use the enclosing identity, as do base casts.
-          constructionReceiver(index, receiverNode(function));
+          constructionReceiver(index, receiverNode(function), call);
         }
       Body(*this, function).TraverseStmt(initializer->getInit());
     }

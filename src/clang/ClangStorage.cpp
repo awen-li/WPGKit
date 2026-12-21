@@ -59,8 +59,9 @@ ClangDataFlow::objectFields(const clang::Expr *expr) const {
     return {};
   }
   if (!list) {
-    const auto copied = copiedObjects_.find(expr);
-    return copied == copiedObjects_.end() ? std::vector<std::uint32_t>{} : copied->second;
+    const auto copied = projectedObjects_.find(expr);
+    return copied == projectedObjects_.end() ? std::vector<std::uint32_t>{}
+                                             : copied->second;
   }
   std::vector<std::uint32_t> fields;
   for (const auto *value : list->inits()) {

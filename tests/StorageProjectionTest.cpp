@@ -185,9 +185,72 @@ void copiedSourceProjection() {
               nullptr,
           "field access survives AST release as an existing graph node");
 }
+
+void constructedProjection() {
+  BodyId body;
+  std::vector<std::uint32_t> fields;
+  unsigned constructions = 0;
+  FunctionFactObserver observer =
+      [&](const clang::FunctionDecl &function, const clang::CFG &, BodyId id,
+          const ClangDataFlow &data, const LocalDataFlow &) -> CFGFactObserver {
+    if (function.getNameAsString() != "entry")
+      return {};
+    body = id;
+    return [&, view = &data](const clang::CFGElement &element, CFGPosition,
+                             CallSiteId) {
+      const auto statement = element.getAs<clang::CFGStmt>();
+      const auto *ctor =
+          statement
+              ? llvm::dyn_cast<clang::CXXConstructExpr>(statement->getStmt())
+              : nullptr;
+      if (!ctor || ctor->getConstructor()->isCopyOrMoveConstructor())
+        return;
+      const auto projected = view->objectFields(ctor);
+      check(
+          projected.size() == 2 && projected == view->objectFields(ctor),
+          "constructor storage exposes stable scalar leaves, including nested records");
+      check(
+          view->copiedFields(ctor).empty(),
+          "storage projection must not assert a structural copy or initialization");
+      fields.insert(fields.end(), projected.begin(), projected.end());
+      ++constructions;
+    };
+  };
+  auto ast = clang::tooling::buildASTFromCodeWithArgs(R"cpp(
+    struct Status { bool accepted; long rank; Status(bool, long); };
+    struct Nested { struct Payload { bool accepted; long rank; } payload;
+                    Nested(bool, long); };
+    void consume(Status, Nested);
+    Status entry(bool valid, long rank) {
+      Status local(valid, rank);
+      consume(local, Nested(valid, rank));
+      return Status(valid, rank);
+    }
+  )cpp",
+                                                      {"-std=c++20"});
+  check(ast && !ast->getDiagnostics().hasErrorOccurred(), "parse constructors");
+  CallGraphSession session(nullptr, observer, {}, {.fieldSensitive = true});
+  session.addUnit(ast->getASTContext());
+  ast.reset();
+  auto program = session.finalize({"entry"});
+  check(bool(program) && constructions == 3,
+        "observe local, argument and return construction");
+  const std::set<std::uint32_t> unique(fields.begin(), fields.end());
+  check(unique.size() == fields.size(), "independent object field identities");
+  for (const auto field : fields) {
+    const auto node = program->dataFlow->localNode(body, field);
+    const auto read = program->dataFlow->memoryTargets(node, false);
+    check(!read.locations.empty(),
+          "projected fields retain WPG memory locations after AST release");
+  }
+  check(std::any_of(program->calls.begin(), program->calls.end(),
+                    [](const auto &call) { return call.unresolved; }),
+        "unmodeled constructors remain conservative external calls");
+}
 } // namespace
 
 int main() {
+  constructedProjection();
   storageProjection();
   copiedSourceProjection();
 }
