@@ -11,7 +11,9 @@ const clang::Stmt *canonical(const clang::Stmt *statement) {
       expr = expr->IgnoreParens();
       const auto *cast = llvm::dyn_cast<clang::ImplicitCastExpr>(expr);
       if (!cast || cast->getCastKind() == clang::CK_IntegralCast ||
-          cast->getCastKind() == clang::CK_IntegralToBoolean)
+          cast->getCastKind() == clang::CK_IntegralToBoolean ||
+          (cast->getCastKind() == clang::CK_LValueToRValue &&
+           llvm::isa<clang::CallExpr>(cast->getSubExpr()->IgnoreParens())))
         return expr;
       expr = cast->getSubExpr();
     }
@@ -141,6 +143,9 @@ void ClangDataFlow::memory(const clang::Expr *expression, std::uint32_t event,
   } else if (const auto *subscript =
                  llvm::dyn_cast<clang::ArraySubscriptExpr>(expression)) {
     pointer = address_(subscript);
+  } else if (const auto *call = llvm::dyn_cast<clang::CallExpr>(expression);
+             call && call->isGLValue()) {
+    pointer = address_(call);
   }
   facts_.memory.push_back({event, pointer, indirect, write});
 }
@@ -154,6 +159,10 @@ void ClangDataFlow::statement(const clang::Stmt *statement) {
   const auto event = node(statement);
   if (const auto *ref = llvm::dyn_cast<clang::DeclRefExpr>(statement))
     read(ref, event);
+  if (const auto *cast = llvm::dyn_cast<clang::ImplicitCastExpr>(statement);
+      cast && cast->getCastKind() == clang::CK_LValueToRValue &&
+      llvm::isa<clang::CallExpr>(cast->getSubExpr()->IgnoreParens()))
+    memory(cast->getSubExpr(), event, false);
   if (llvm::isa<clang::ArraySubscriptExpr>(statement))
     memory(llvm::cast<clang::Expr>(statement), event, false);
   if (const auto *member = llvm::dyn_cast<clang::MemberExpr>(statement);

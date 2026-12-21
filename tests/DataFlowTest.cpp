@@ -976,6 +976,74 @@ void integralConversionNodes() {
         "conversion dependencies survive AST release");
 }
 
+void referenceCallLoadNodes() {
+  unsigned loads = 0;
+  fixture(
+      "long &slot(); long entry() { return slot(); }", {},
+      [&](const clang::FunctionDecl &, const clang::CFG &, BodyId,
+          const ClangDataFlow &data, const LocalDataFlow &) {
+        return FunctionFactObserver::result_type{[&](const clang::CFGElement &e,
+                                                     CFGPosition, CallSiteId) {
+          const auto statement = e.getAs<clang::CFGStmt>();
+          const auto *cast = statement
+                                 ? llvm::dyn_cast<clang::ImplicitCastExpr>(
+                                       statement->getStmt())
+                                 : nullptr;
+          if (!cast || cast->getCastKind() != clang::CK_LValueToRValue ||
+              !llvm::isa<clang::CallExpr>(cast->getSubExpr()))
+            return;
+          const auto value = data.expressionNode(cast);
+          const auto address = data.expressionNode(cast->getSubExpr());
+          check(
+              value != NoDataIndex && address != NoDataIndex &&
+                  value != address,
+              "reference-return address and loaded value have distinct identities");
+          ++loads;
+        }};
+      });
+  check(loads == 1, "reference-return load observed");
+}
+
+void referenceCallMemoryDependencies() {
+  BodyId body;
+  std::uint32_t load = NoDataIndex;
+  const auto program = fixture(
+      "long &slot(long &value) { return value; } "
+      "long entry(long initial, long updated, long unrelated) { "
+      "long extent=initial; long other=unrelated; "
+      "slot(extent)=updated; return slot(extent); }",
+      {},
+      [&](const clang::FunctionDecl &function, const clang::CFG &, BodyId id,
+          const ClangDataFlow &data, const LocalDataFlow &) {
+        if (function.getNameAsString() != "entry")
+          return FunctionFactObserver::result_type{};
+        body = id;
+        return FunctionFactObserver::result_type{
+            [&](const clang::CFGElement &element, CFGPosition, CallSiteId) {
+              const auto statement = element.getAs<clang::CFGStmt>();
+              const auto *cast = statement
+                                     ? llvm::dyn_cast<clang::ImplicitCastExpr>(
+                                           statement->getStmt())
+                                     : nullptr;
+              if (cast && cast->getCastKind() == clang::CK_LValueToRValue &&
+                  llvm::isa<clang::CallExpr>(cast->getSubExpr()))
+                load = data.expressionNode(cast);
+            }};
+      });
+  check(load != NoDataIndex, "reference-call memory load observed");
+  const auto loaded = program.dataFlow->localNode(body, load);
+  const auto targets = program.dataFlow->memoryTargets(loaded, false);
+  check(!targets.unknown && targets.locations.size() == 1,
+        "reference-return load reads its existing PTA referent");
+  const auto inputs = nodes(program, DataNodeKind::Parameter);
+  const auto returned = nodes(program, DataNodeKind::Return).at(0);
+  check(path(*program.dataFlow, inputs.at(1), loaded) &&
+            path(*program.dataFlow, loaded, returned),
+        "write through returned reference reaches subsequent native load");
+  check(!path(*program.dataFlow, inputs.at(2), returned),
+        "reference-return access does not merge unrelated storage");
+}
+
 void referenceBindingNodes() {
   std::set<std::uint32_t> bindings;
   const auto program = fixture(
@@ -1015,6 +1083,8 @@ void referenceBindingNodes() {
 }
 
 int main() {
+  referenceCallMemoryDependencies();
+  referenceCallLoadNodes();
   referenceBindingNodes();
   integralConversionNodes();
   uninitializedOutputStorage();
