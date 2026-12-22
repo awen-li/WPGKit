@@ -20,6 +20,7 @@ foreach(case mixed partition)
   set_tests_properties(wpgkit.memory_access_${case} PROPERTIES TIMEOUT 60
     ENVIRONMENT "TMPDIR=${_wpgkit_tmp};TMP=${_wpgkit_tmp};TEMP=${_wpgkit_tmp}")
 endforeach()
+wpgkit_test(declared_allocation DeclaredAllocationTest.cpp)
 wpgkit_test(storage_projection StorageProjectionTest.cpp)
 wpgkit_test(cfg_pointer_flow CFGPointerFlowTest.cpp)
 wpgkit_test(call_graph_pta CallGraphPTATest.cpp)

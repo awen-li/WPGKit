@@ -13,8 +13,20 @@
 #include "llvm/ADT/StringSwitch.h"
 #include <initializer_list>
 #include <optional>
+#include <stdexcept>
+#include "clang/Index/USRGeneration.h"
 
 namespace wpgkit {
+
+ExternalModules::ExternalModules(std::vector<Allocation> allocations) {
+  for (auto &allocation : allocations) {
+    if (allocation.symbol.empty() || allocation.usr.empty())
+      throw std::invalid_argument("Allocation contract needs symbol and USR");
+    const auto key = allocation.usr;
+    if (!allocations_.emplace(key, std::move(allocation)).second)
+      throw std::invalid_argument("Duplicate allocation contract");
+  }
+}
 
 RuntimeContract ExternalModules::contract(ExternalModel model) {
   using P = RuntimeProperty;
@@ -2081,6 +2093,17 @@ ExternalModules::recognize(const clang::FunctionDecl &decl) const {
   // Analyze supplied implementations instead of overriding their behavior.
   if (decl.hasBody())
     return M::Unknown;
+  if (!allocations_.empty() && !decl.isVariadic() &&
+      decl.getReturnType()->isPointerType()) {
+    llvm::SmallString<128> identity;
+    if (!clang::index::generateUSRForDecl(&decl, identity)) {
+      const auto found = allocations_.find(identity.str().str());
+      if (found != allocations_.end() &&
+          found->second.symbol == decl.getQualifiedNameAsString() &&
+          found->second.arity == decl.getNumParams())
+        return M::DefaultAllocate; // Existing fresh-result PTA transfer.
+    }
+  }
   if (decl.getBuiltinID())
     if (const auto math = mathModel(decl.getName()); math != M::Unknown)
       return math;
