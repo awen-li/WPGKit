@@ -45,7 +45,7 @@ const clang::Expr *addressed(const clang::Expr *expr) {
 std::vector<std::uint32_t>
 ClangDataFlow::objectFields(const clang::Expr *expr) const {
   const auto *decl = storageVariable(expr);
-  if (decl && (!decl->hasLocalStorage() || decl->getType()->isReferenceType() ||
+  if (decl && (decl->getType()->isReferenceType() ||
                decl->getType().isVolatileQualified()))
     return {};
   const auto *list = llvm::dyn_cast_or_null<clang::InitListExpr>(

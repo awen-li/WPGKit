@@ -719,6 +719,7 @@ private:
   std::vector<const clang::FunctionDecl *> currentDefinitions_;
   std::set<const clang::FunctionDecl *> currentSeenDefinitions_;
   std::vector<Andersen::Fact> globalFacts_;
+  std::vector<CallGraphResult::NativeRecordField> nativeRecordFields_;
   std::set<TextId> inventoryLimitations_;
   bool inventoryUnknownMemoryEffects_ = false;
   const clang::FunctionDecl *activeDefinition_ = nullptr;
@@ -1368,6 +1369,10 @@ void Engine::initializeFields(Andersen::Node base,
         copyAggregate(address, addressOf(copy->getArg(0), caller), *type, copy);
     if (dataCapture_)
       dataCapture_->field(address, initial);
+    if (field->getType()->isPointerType() || field->getType()->isReferenceType())
+      nativeRecordFields_.push_back(
+          {base, address, value(initial, caller), field->getNameAsString(),
+           field->getType()->isPointerType()});
     if (field->getType()->isPointerType())
       pta_.store(address, value(initial, caller));
     else if (field->getType()->isReferenceType())
@@ -2922,6 +2927,7 @@ CallGraphResult Engine::snapshot(bool consume) {
                             consume ? std::move(site.targets) : site.targets,
                             open, site.body, site.externalEffects});
   }
+  result.nativeRecordFields = nativeRecordFields_;
   statistics_.pointerConstraints = pta_.constraintCount();
   statistics_.processedPointerConstraints = pta_.processedConstraints();
   result.pointerStorage = {pta_.nodeCount(), pta_.objectCount(),

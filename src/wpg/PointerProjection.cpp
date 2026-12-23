@@ -122,6 +122,7 @@ void PointerProjectionBuilder::build(
           {{}, DataNodeKind::Memory, object, pta.uniqueStorage(object)});
       ++projection->addedNodes;
     }
+    graph.objectNodes_[object] = target->second;
     projection->targets.push_back(target->second);
     return true;
   });
@@ -161,7 +162,13 @@ PointerTargets CallGraphResult::pointerTargets(DataNodeId value) const {
 }
 
 CallableTargets CallGraphResult::callableTargets(DataNodeId value) const {
-  return query<CallableTargets>(
+  auto result = query<CallableTargets>(
       *this, value, dataFlow ? dataFlow->callables_.get() : nullptr);
+  if (result.status == PointerEvidence::Unavailable && dataFlow) {
+    const auto direct = dataFlow->callableTargets(value);
+    if (!direct.empty())
+      return {direct, PointerEvidence::Complete, 0};
+  }
+  return result;
 }
 } // namespace wpgkit

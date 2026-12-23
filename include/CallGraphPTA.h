@@ -50,6 +50,13 @@ struct CallSiteResult {
 };
 
 struct CallGraphResult {
+  struct NativeRecordField {
+    std::uint32_t object;
+    std::uint32_t field;
+    std::uint32_t initializer;
+    std::string identity;
+    bool pointer = false;
+  };
   struct Statistics {
     std::size_t activatedBodies = 0;
     std::size_t connectedCalls = 0;
@@ -85,6 +92,9 @@ struct CallGraphResult {
   std::map<CallSiteId, CallLocation> locations;
   std::set<FunctionId> reachable;
   std::vector<CallSiteResult> calls;
+  // Native C aggregate fields extracted while AST identities are available.
+  // These are owned facts and do not depend on an AST surviving finalization.
+  std::vector<NativeRecordField> nativeRecordFields;
   // BodyId is the one-based index. Graphs survive AST and session destruction;
   // copying a report does not duplicate their block/edge storage.
   std::vector<std::shared_ptr<const CapturedCFG>> cfgs;

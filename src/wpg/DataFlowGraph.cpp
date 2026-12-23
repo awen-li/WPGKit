@@ -182,6 +182,51 @@ std::vector<DataEdge> DataFlowGraph::incoming(DataNodeId id) const {
   return result;
 }
 
+std::optional<DataNodeId> DataFlowGraph::objectNode(std::uint32_t object) const {
+  const auto found = objectNodes_.find(object);
+  return found == objectNodes_.end() ? std::nullopt
+                                     : std::optional<DataNodeId>{found->second};
+}
+
+std::vector<std::pair<std::string, DataNodeId>>
+DataFlowGraph::recordFields(DataNodeId object) const {
+  const auto found = recordFields_.find(object);
+  return found == recordFields_.end()
+             ? std::vector<std::pair<std::string, DataNodeId>>{}
+             : found->second;
+}
+
+std::span<const FunctionId>
+DataFlowGraph::callableTargets(DataNodeId value) const {
+  const auto found = directCallables_.find(value);
+  return found == directCallables_.end()
+             ? std::span<const FunctionId>{}
+             : std::span<const FunctionId>{found->second};
+}
+
+void DataFlowGraph::registerObjectNode(std::uint32_t object, DataNodeId node) {
+  if (!this->node(node))
+    throw std::invalid_argument("invalid native record object");
+  objectNodes_[object] = node;
+}
+
+void DataFlowGraph::addRecordField(DataNodeId object, std::string identity,
+                                   DataNodeId initializer) {
+  if (!node(object) || !node(initializer))
+    throw std::invalid_argument("invalid native record field");
+  recordFields_[object].emplace_back(std::move(identity), initializer);
+}
+
+void DataFlowGraph::addCallableTargets(DataNodeId value,
+                                       std::vector<FunctionId> targets) {
+  if (!node(value))
+    throw std::invalid_argument("invalid callable value");
+  auto &stored = directCallables_[value];
+  stored.insert(stored.end(), targets.begin(), targets.end());
+  std::sort(stored.begin(), stored.end());
+  stored.erase(std::unique(stored.begin(), stored.end()), stored.end());
+}
+
 std::vector<DataEdge> DataFlowGraph::callEdges(CallConnectionId id) const {
   std::vector<DataEdge> result;
   auto found = std::lower_bound(

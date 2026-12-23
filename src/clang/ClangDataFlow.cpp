@@ -253,6 +253,8 @@ void ClangDataFlow::field(std::uint32_t address,
   facts_.values.emplace_back(input, event);
   fields_[initializer] = event;
   facts_.memory.push_back({event, address, true, true});
+  if (initializer->getType()->isFunctionPointerType())
+    facts_.associateCallable(event, pointer_(initializer));
 }
 
 std::uint32_t ClangDataFlow::fieldNode(const clang::Expr *initializer) const {

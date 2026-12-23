@@ -272,6 +272,17 @@ public:
 
   [[nodiscard]] std::span<const DataEdge> outgoing(DataNodeId id) const;
   [[nodiscard]] std::vector<DataEdge> incoming(DataNodeId id) const;
+  [[nodiscard]] std::optional<DataNodeId> objectNode(std::uint32_t object) const;
+  [[nodiscard]] std::vector<std::pair<std::string, DataNodeId>>
+  recordFields(DataNodeId object) const;
+  [[nodiscard]] std::span<const FunctionId>
+  callableTargets(DataNodeId value) const;
+  // Construction hooks used by the owned native-record projection. They do
+  // not borrow AST or solver state and are only meaningful before prepare().
+  void registerObjectNode(std::uint32_t object, DataNodeId node);
+  void addRecordField(DataNodeId object, std::string identity,
+                      DataNodeId initializer);
+  void addCallableTargets(DataNodeId value, std::vector<FunctionId> targets);
   // Only edges for this matched call/return connection, in edges() order.
   [[nodiscard]] std::vector<DataEdge> callEdges(CallConnectionId id) const;
   [[nodiscard]] MemoryTargets memoryTargets(DataNodeId event, bool write) const;
@@ -315,6 +326,9 @@ private:
   std::vector<std::size_t> connections_;
   std::vector<DataGap> gaps_;
   std::map<BodyId, MemoryFootprint> memory_;
+  std::map<std::uint32_t, DataNodeId> objectNodes_;
+  std::map<DataNodeId, std::vector<std::pair<std::string, DataNodeId>>> recordFields_;
+  std::map<DataNodeId, std::vector<FunctionId>> directCallables_;
   void indexMemory();
 };
 

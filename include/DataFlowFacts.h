@@ -66,6 +66,11 @@ struct FunctionDataFlow final {
       pointerValues.push_back({data, pointer, true, true});
   }
 
+  void associateCallable(std::uint32_t data, std::uint32_t pointer) {
+    if (retainCallableTargets && data != NoDataIndex && pointer != NoDataIndex)
+      pointerValues.push_back({data, pointer, false, true});
+  }
+
   std::vector<DataNode> nodes;
   std::vector<std::pair<std::uint32_t, std::uint32_t>> values;
   std::vector<std::pair<std::uint32_t, std::uint32_t>> uses;

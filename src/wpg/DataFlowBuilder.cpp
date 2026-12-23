@@ -58,6 +58,36 @@ public:
           *input.facts = {};
     connectMemory();
     std::vector<Memory>().swap(memory);
+    for (const auto &field : program.nativeRecordFields) {
+      const auto objectTargets = pta.pointsTo(field.object);
+      for (const auto object : objectTargets) {
+        auto objectNode = graph->objectNode(object);
+        if (!objectNode) {
+          const auto existing = objectNodes.find(object);
+          if (existing != objectNodes.end()) objectNode = existing->second;
+        }
+        if (!objectNode) {
+          objectNode = graph->addNode(
+              {{}, DataNodeKind::Memory, object, pta.uniqueStorage(object)});
+          graph->registerObjectNode(object, *objectNode);
+          objectNodes.try_emplace(object, *objectNode);
+        } else {
+          objectNodes.try_emplace(object, *objectNode);
+        }
+        const auto initializer = graph->addNode({{}, DataNodeKind::Value, 0});
+        graph->addRecordField(*objectNode, field.identity, initializer);
+        if (field.pointer)
+          associations.push_back({initializer, field.initializer, false});
+        std::vector<FunctionId> targets;
+        for (const auto target : pta.pointsTo(field.initializer)) {
+          if (callables) {
+            const auto found = callables->find(target);
+            if (found != callables->end()) targets.push_back(found->second);
+          }
+        }
+        graph->addCallableTargets(initializer, std::move(targets));
+      }
+    }
     if (retain) {
       Profiler::Scope phase(profiler, "pointer_projection");
       PointerProjectionBuilder::build(*graph, pta, std::move(associations),
