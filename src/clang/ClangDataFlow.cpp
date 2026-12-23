@@ -7,8 +7,18 @@ namespace wpgkit {
 
 namespace {
 const clang::Stmt *canonical(const clang::Stmt *statement) {
-  if (const auto *expr = llvm::dyn_cast_or_null<clang::Expr>(statement))
-    return expr->IgnoreParenImpCasts();
+  if (const auto *expr = llvm::dyn_cast_or_null<clang::Expr>(statement)) {
+    for (;;) {
+      expr = expr->IgnoreParens();
+      const auto *cast = llvm::dyn_cast<clang::ImplicitCastExpr>(expr);
+      if (!cast || cast->getCastKind() == clang::CK_IntegralCast ||
+          cast->getCastKind() == clang::CK_IntegralToBoolean ||
+          (cast->getCastKind() == clang::CK_LValueToRValue &&
+           llvm::isa<clang::CallExpr>(cast->getSubExpr()->IgnoreParens())))
+        return expr;
+      expr = cast->getSubExpr();
+    }
+  }
   return statement;
 }
 } // namespace
@@ -38,6 +48,8 @@ const DataCall *ClangDataFlow::callFacts(CallSiteId site) const {
 
 std::uint32_t
 ClangDataFlow::variableNode(const clang::VarDecl *variable) const {
+  if (const auto found = localBindings_.find(variable); found != localBindings_.end())
+    return found->second;
   if (const auto found = captures_.find(variable); found != captures_.end())
     return found->second;
   if (const auto *parameter = llvm::dyn_cast<clang::ParmVarDecl>(variable)) {
@@ -95,6 +107,10 @@ std::uint32_t ClangDataFlow::node(const clang::Stmt *statement) {
 void ClangDataFlow::valueEdge(const clang::Stmt *source, std::uint32_t target) {
   if (!source)
     return;
+  if (const auto *cast = llvm::dyn_cast<clang::ImplicitCastExpr>(canonical(source));
+      cast && (cast->getCastKind() == clang::CK_IntegralCast ||
+               cast->getCastKind() == clang::CK_IntegralToBoolean))
+    statement(cast);
   const auto from = node(source);
   if (from != target)
     facts_.values.emplace_back(from, target);
@@ -132,6 +148,9 @@ void ClangDataFlow::memory(const clang::Expr *expression, std::uint32_t event,
   } else if (const auto *subscript =
                  llvm::dyn_cast<clang::ArraySubscriptExpr>(expression)) {
     pointer = address_(subscript);
+  } else if (const auto *call = llvm::dyn_cast<clang::CallExpr>(expression);
+             call && call->isGLValue()) {
+    pointer = address_(call);
   }
   facts_.memory.push_back({event, pointer, indirect, write});
 }
@@ -143,8 +162,18 @@ void ClangDataFlow::statement(const clang::Stmt *statement) {
   if (!observed_.insert(statement).second)
     return;
   const auto event = node(statement);
+  // Retained conversion nodes must also retain the value they convert. This
+  // supplies the source identity used by optional typed operand evidence.
+  if (const auto *cast = llvm::dyn_cast<clang::ImplicitCastExpr>(statement);
+      cast && (cast->getCastKind() == clang::CK_IntegralCast ||
+               cast->getCastKind() == clang::CK_IntegralToBoolean))
+    this->statement(cast->getSubExpr());
   if (const auto *ref = llvm::dyn_cast<clang::DeclRefExpr>(statement))
     read(ref, event);
+  if (const auto *cast = llvm::dyn_cast<clang::ImplicitCastExpr>(statement);
+      cast && cast->getCastKind() == clang::CK_LValueToRValue &&
+      llvm::isa<clang::CallExpr>(cast->getSubExpr()->IgnoreParens()))
+    memory(cast->getSubExpr(), event, false);
   if (llvm::isa<clang::ArraySubscriptExpr>(statement))
     memory(llvm::cast<clang::Expr>(statement), event, false);
   if (const auto *member = llvm::dyn_cast<clang::MemberExpr>(statement);
@@ -191,9 +220,22 @@ void ClangDataFlow::statement(const clang::Stmt *statement) {
 }
 
 void ClangDataFlow::variable(const clang::VarDecl *variable) {
-  if (!variable->hasInit())
+  if (!variable->hasInit()) {
+    if (variable->hasLocalStorage() && !locals_.refines(variable))
+        if (const auto position = locals_.declarationPosition(variable)) {
+          const auto event = facts_.addNode({*position, DataNodeKind::Definition, 0});
+          localBindings_.emplace(variable, event);
+          facts_.memory.push_back({event, storage_(variable), false, true});
+        }
     return;
+  }
   const auto value = node(variable->getInit());
+  if (variable->getType()->isReferenceType()) {
+    const auto binding = facts_.addNode(
+        {facts_.nodes[value].position, DataNodeKind::Definition, 0});
+    localBindings_.emplace(variable, binding);
+    facts_.values.emplace_back(value, binding);
+  }
   if (const auto definition = locals_.initialize(variable).data) {
     facts_.values.emplace_back(value, *definition);
   } else {
@@ -218,8 +260,18 @@ std::uint32_t ClangDataFlow::fieldNode(const clang::Expr *initializer) const {
   return found == fields_.end() ? NoDataIndex : found->second;
 }
 
+void ClangDataFlow::constructedField(std::uint32_t address,
+                                     const clang::Expr *expression) {
+  const auto result = node(expression);
+  const auto field =
+      facts_.addNode({facts_.nodes[result].position, DataNodeKind::Value, 0});
+  facts_.memory.push_back({field, address, true, false});
+  facts_.values.emplace_back(result, field);
+  projectedObjects_[expression].push_back(field);
+}
+
 void ClangDataFlow::copyField(std::uint32_t source, std::uint32_t destination,
-                              const clang::Expr *expression) {
+                              const clang::Expr *expression, bool topLevel) {
   const auto position = facts_.nodes[node(expression)].position;
   const auto read = facts_.addNode({position, DataNodeKind::Value, 0});
   const auto write = facts_.addNode({position, DataNodeKind::Definition, 0});
@@ -227,6 +279,7 @@ void ClangDataFlow::copyField(std::uint32_t source, std::uint32_t destination,
   facts_.memory.push_back({write, destination, true, true});
   facts_.values.emplace_back(read, write);
   copies_[expression].emplace_back(read, write);
+  if (topLevel) projectedObjects_[expression].push_back(write);
 }
 
 std::span<const std::pair<std::uint32_t, std::uint32_t>>

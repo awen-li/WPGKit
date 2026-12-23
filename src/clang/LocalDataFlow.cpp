@@ -1,4 +1,5 @@
 #include "LocalDataFlow.h"
+#include "ClangCFGEdges.h"
 #include "clang/AST/DeclCXX.h"
 #include "clang/AST/ExprCXX.h"
 #include "clang/AST/ParentMap.h"
@@ -20,7 +21,7 @@ struct Position {
 };
 
 // Only simple, independently sequenced writes qualify. Other lvalue uses
-// (address taking, reference binding, captures, increments, inline assembly)
+// (address taking, reference binding, captures, unsupported updates, inline assembly)
 // exclude the variable, including uses before or after the first read.
 class Candidates final : public clang::RecursiveASTVisitor<Candidates> {
 public:
@@ -142,10 +143,10 @@ public:
     }
     const auto *assign = llvm::dyn_cast_or_null<clang::BinaryOperator>(parent);
     const auto *unary = llvm::dyn_cast_or_null<clang::UnaryOperator>(parent);
-    const bool update = decl->getType()->isIntegerType() &&
-                        ((assign && assign->isCompoundAssignmentOp() &&
-                          assign->getLHS() == child) ||
-                         (unary && unary->isIncrementDecrementOp()));
+    const bool update = (decl->getType()->isIntegerType() && assign &&
+                         assign->isCompoundAssignmentOp() && assign->getLHS() == child) ||
+                        ((decl->getType()->isIntegerType() || decl->getType()->isPointerType()) &&
+                         unary && unary->isIncrementDecrementOp());
     if (update && sequenced(parent)) {
       reads[decl].push_back(expr);
       writes[decl].push_back(expr);
@@ -209,6 +210,12 @@ private:
       stmt = parent;
       parent = parents_.getParent(parent);
     }
+    // Dereference has one operand: consuming an updated pointer introduces no
+    // competing evaluation. Still validate the enclosing expression's order.
+    if (const auto *unary =
+            llvm::dyn_cast_or_null<clang::UnaryOperator>(parent);
+        unary && unary->getOpcode() == clang::UO_Deref)
+      return sequenced(unary);
     // C++17 sequences the callee/receiver before its argument. With one
     // by-value argument there is no competing argument evaluation; the local
     // candidate audit still rejects every address escape or reference use.
@@ -259,6 +266,8 @@ private:
     if (const auto *loop = llvm::dyn_cast_or_null<clang::ForStmt>(parent))
       return stmt == loop->getBody() || stmt == loop->getInc() ||
              stmt == loop->getInit();
+    if (const auto *loop = llvm::dyn_cast_or_null<clang::CXXForRangeStmt>(parent))
+      return stmt == loop->getInc() || stmt == loop->getBody();
     return false;
   }
 
@@ -284,6 +293,7 @@ public:
     locations();
     for (const auto *decl : candidates_.variables)
       variable(decl);
+    flow_.declarations_ = std::move(declarations_);
   }
 
 private:
@@ -345,6 +355,7 @@ private:
 
   void locations() {
     predecessors_.resize(cfg_ ? cfg_->getNumBlockIDs() : 0);
+    const auto rangeEntries = cfg_ ? rangeConditionEntries(*cfg_) : decltype(rangeConditionEntries(*cfg_)){};
     if (cfg_)
       for (const auto *block : *cfg_) {
         unsigned offset = 0;
@@ -362,9 +373,15 @@ private:
             flow_.positions_.emplace(init->getInitializer()->getInit(),
                                      position);
         }
+        // Short-circuit operators can be terminators without a CFGStmt event.
+        if (const auto *condition = llvm::dyn_cast_or_null<clang::BinaryOperator>(
+                block->getTerminatorStmt());
+            condition && condition->isLogicalOp())
+          flow_.positions_.emplace(
+              condition, CFGPosition{body_, BlockId{block->getBlockID() + 1u}, offset});
         for (const auto &edge : block->succs()) {
-          const auto *reachable = edge.getReachableBlock(),
-                     *pruned = edge.getPossiblyUnreachableBlock();
+          const auto *reachable = rangeSuccessor(rangeEntries, block, edge.getReachableBlock()),
+                     *pruned = rangeSuccessor(rangeEntries, block, edge.getPossiblyUnreachableBlock());
           if (reachable)
             predecessors_[reachable->getBlockID()].push_back(
                 block->getBlockID());
@@ -675,8 +692,17 @@ LocalDataFlow::LocalDataFlow(
 
 LocalDataFlow::~LocalDataFlow() = default;
 
+std::optional<CFGPosition> LocalDataFlow::declarationPosition(const clang::VarDecl *decl) const {
+  const auto found = declarations_.find(decl);
+  return found == declarations_.end() ? std::nullopt : std::optional{found->second};
+}
+
 std::optional<CFGPosition>
 LocalDataFlow::position(const clang::Stmt *stmt) const {
+  // Clang retains both initializer forms, but schedules the semantic form.
+  if (const auto *list = llvm::dyn_cast_or_null<clang::InitListExpr>(stmt);
+      list && list->getSemanticForm())
+    stmt = list->getSemanticForm();
   for (; stmt; stmt = parents_->getParent(stmt))
     if (const auto found = positions_.find(stmt); found != positions_.end())
       return found->second;

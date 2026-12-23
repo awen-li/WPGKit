@@ -84,9 +84,52 @@ std::set<CFGPosition> walk(const InterCFG &graph, CFGPosition start) {
   }
   return positions;
 }
+
+void finitePaths() {
+  InterCFG graph;
+  const auto install = [&](unsigned n, std::vector<CFGBlock> blocks,
+                           BlockId exit) {
+    auto cfg = std::make_shared<CapturedCFG>();
+    cfg->function = FunctionId{n};
+    cfg->graph.emplace(FunctionId{n}, BlockId{1}, exit, std::move(blocks));
+    graph.addBody(BodyId{n}, cfg);
+  };
+  install(
+      1, {{BlockId{1}, {}, {}, {{{BlockId{2}}, {}}}}, {BlockId{2}, {}, {}, {}}},
+      BlockId{2});
+  install(
+      2, {{BlockId{1}, {}, {}, {{{BlockId{1}}, {}}}}, {BlockId{2}, {}, {}, {}}},
+      BlockId{2});
+  install(3, {{BlockId{1}, {}, {}, {}}, {BlockId{2}, {}, {}, {}}}, BlockId{2});
+  install(4,
+          {{BlockId{1}, {}, {}, {{{BlockId{2}}, {BlockId{1}}}}},
+           {BlockId{2}, {}, {}, {}}},
+          BlockId{2});
+  install(6,
+          {{BlockId{1}, {}, {}, {{{BlockId{2}}, {}}, {{BlockId{3}}, {}}}},
+           {BlockId{2}, {}, {}, {{{BlockId{4}}, {}}}},
+           {BlockId{3}, {}, {}, {{{BlockId{4}}, {}}}},
+           {BlockId{4}, {}, {}, {}}},
+          BlockId{4});
+  install(
+      7, {{BlockId{1}, {}, {}, {{{BlockId{3}}, {}}}}, {BlockId{2}, {}, {}, {}}},
+      BlockId{2});
+  check(
+      graph.finitePathsToExit(BodyId{1}) &&
+          !graph.finitePathsToExit(BodyId{2}) &&
+          !graph.finitePathsToExit(BodyId{3}) &&
+          !graph.finitePathsToExit(BodyId{4}) &&
+          !graph.finitePathsToExit(BodyId{5}),
+      "finite exit proof excludes cycles, dead ends, pruned cycles, and missing bodies");
+  check(graph.finitePathsToExit(BodyId{6}) &&
+            !graph.finitePathsToExit(BodyId{7}),
+        "shared DAG successors are finite; dangling successor IDs are not");
+}
+
 } // namespace
 
 int main() {
+  finitePaths();
   CallGraphResult input;
   {
     CallGraphSession session;

@@ -58,6 +58,9 @@ enum class ExitWitness : std::uint8_t {
   ThrowExpression,
   VoidFallthrough
 };
+// Only reviewed call splits are classified. Other branches remain ordinary;
+// consumers must not infer exceptional flow from successor order alone.
+enum class CFGFlowKind : std::uint8_t { Ordinary, CallNormal, CallExceptional };
 
 // A successor slot may be pruned by Clang yet still name an alternate block.
 // Keeping both targets prevents the lifter from silently discarding that edge.
@@ -69,6 +72,7 @@ struct CFGSuccessor final {
   // Required value of the source block's final condition event on this
   // branch. No feasibility claim or constraint on earlier definitions.
   std::optional<bool> lastCondition = std::nullopt;
+  CFGFlowKind flow = CFGFlowKind::Ordinary;
 };
 
 struct CFGBlock final {

@@ -13,6 +13,42 @@ CFGPosition continuation(CFGPosition source) {
 
 } // namespace
 
+bool InterCFG::finitePathsToExit(BodyId body) const {
+  const auto *graph = cfg(body);
+  if (!graph || !graph->block(graph->exit()))
+    return false;
+  std::vector<unsigned char> colors(graph->blocks().size());
+  std::vector<std::pair<BlockId, bool>> pending{{graph->entry(), false}};
+  while (!pending.empty()) {
+    const auto [id, leaving] = pending.back();
+    pending.pop_back();
+    const auto *block = graph->block(id);
+    if (!block)
+      return false;
+    auto &color = colors[id.value() - 1];
+    if (leaving) {
+      color = 2;
+      continue;
+    }
+    if (color == 1)
+      return false;
+    if (color == 2)
+      continue;
+    color = 1;
+    pending.emplace_back(id, true);
+    bool successor = false;
+    for (const auto &edge : block->successors)
+      for (auto target : {edge.reachable, edge.pruned})
+        if (target) {
+          successor = true;
+          pending.emplace_back(*target, false);
+        }
+    if (!successor && id != graph->exit())
+      return false;
+  }
+  return true;
+}
+
 std::vector<std::pair<CallSiteId, CFGPosition>>
 InterCFG::addBody(BodyId id, std::shared_ptr<const CapturedCFG> body) {
   if (!id.isValid() || !body)

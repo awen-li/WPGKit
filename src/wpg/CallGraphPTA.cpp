@@ -588,7 +588,10 @@ private:
   Andersen::Node addressOf(const clang::Expr *expr, FunctionId caller);
   Andersen::Node recordArgument(const clang::Expr *expr, FunctionId caller);
   Andersen::Node temporaryRecord(const clang::Expr *expr, FunctionId caller);
-  void constructionReceiver(std::size_t site, Andersen::Node address);
+  void constructionReceiver(std::size_t site, Andersen::Node address,
+                            const clang::CXXConstructExpr *expression);
+  void projectConstructedFields(Andersen::Node, const clang::CXXRecordDecl &,
+                                const clang::Expr *);
   Andersen::Node value(const clang::Expr *expr, FunctionId caller);
   Andersen::Node extractValue(const clang::Expr *expr, FunctionId caller);
   Andersen::Node expressionValue(const clang::Expr *expr, FunctionId caller);
@@ -643,7 +646,8 @@ private:
   bool writePointer(const clang::Expr *left, Andersen::Node source,
                     FunctionId caller, bool refineLocal);
   void copyAggregate(Andersen::Node destination, Andersen::Node source,
-                     const clang::CXXRecordDecl &, const clang::Expr *);
+                     const clang::CXXRecordDecl &, const clang::Expr *,
+                     bool topLevel = true);
   void initializeFields(Andersen::Node, const clang::RecordDecl &,
                         const clang::InitListExpr &, FunctionId);
   void initializeAggregate(const clang::VarDecl *decl, FunctionId caller);
@@ -965,6 +969,13 @@ Andersen::Node Engine::addressOf(const clang::Expr *expr, FunctionId caller) {
     return addressOf(materialized->getSubExpr(), caller);
   if (const auto *bound = llvm::dyn_cast<clang::CXXBindTemporaryExpr>(expr))
     return addressOf(bound->getSubExpr(), caller);
+  if (const auto *conditional =
+          llvm::dyn_cast<clang::AbstractConditionalOperator>(expr)) {
+    const auto result = pta_.addNode();
+    pta_.copy(result, addressOf(conditional->getTrueExpr(), caller));
+    pta_.copy(result, addressOf(conditional->getFalseExpr(), caller));
+    return result;
+  }
   if (const auto *cast = llvm::dyn_cast<clang::ExplicitCastExpr>(expr);
       cast && (cast->getCastKind() == clang::CK_ConstructorConversion ||
                cast->getCastKind() == clang::CK_NoOp))
@@ -1011,9 +1022,12 @@ Andersen::Node Engine::addressOf(const clang::Expr *expr, FunctionId caller) {
       deref && deref->getOpcode() == clang::UO_Deref)
     return value(deref->getSubExpr(), caller);
   if (const auto *call = llvm::dyn_cast<clang::CallExpr>(expr))
-    if (const auto *callee = call->getDirectCallee();
-        callee && callee->getReturnType()->isReferenceType())
-      return sites_.at(site(call, caller)).result;
+    if (const auto *callee = call->getDirectCallee()) {
+      if (callee->getReturnType()->isReferenceType())
+        return sites_.at(site(call, caller)).result;
+      if (call->getType()->isRecordType())
+        return temporaryRecord(expr, caller);
+    }
   return unknownValue("unsupported pointer reference binding");
 }
 
@@ -1031,7 +1045,7 @@ Andersen::Node Engine::temporaryRecord(const clang::Expr *expr,
                                           constructed->arg_end());
     const auto index =
         site(expr, constructed->getConstructor(), std::move(args), caller);
-    constructionReceiver(index, address);
+    constructionReceiver(index, address, constructed);
     if (constructed->getConstructor()->isTrivial() &&
         constructed->getConstructor()->isCopyOrMoveConstructor() &&
         constructed->getNumArgs() == 1)
@@ -1040,6 +1054,9 @@ Andersen::Node Engine::temporaryRecord(const clang::Expr *expr,
   } else if (const auto *list = llvm::dyn_cast<clang::InitListExpr>(expr);
              list && record) {
     initializeFields(address, *record, *list, caller);
+  } else if (const auto *call = llvm::dyn_cast<clang::CallExpr>(expr);
+             call && record) {
+    copyAggregate(address, sites_.at(site(call, caller)).result, *record, expr);
   } else {
     pta_.havoc(address);
     limitations_.insert(metadata_.intern("unsupported temporary record"));
@@ -1062,11 +1079,32 @@ Andersen::Node Engine::recordArgument(const clang::Expr *expr,
   return address;
 }
 
-void Engine::constructionReceiver(std::size_t site, Andersen::Node address) {
+void Engine::projectConstructedFields(Andersen::Node address,
+                                      const clang::CXXRecordDecl &record,
+                                      const clang::Expr *expression) {
+  if (record.isUnion() || record.getNumBases())
+    return;
+  for (const auto *field : record.fields()) {
+    const auto location = pta_.project(address, nodeFor(field));
+    if (const auto *nested = field->getType()->getAsCXXRecordDecl())
+      projectConstructedFields(location, *nested, expression);
+    else
+      dataCapture_->constructedField(location, expression);
+  }
+}
+
+void Engine::constructionReceiver(std::size_t site, Andersen::Node address,
+                                  const clang::CXXConstructExpr *expression) {
   sites_[site].receiver = address;
   sites_[site].localConstruction = true;
-  if (dataCapture_)
+  if (dataCapture_) {
     dataCapture_->constructionReceiver(CallSiteId{site + 1}, address);
+    if (!expression->getConstructor()->isCopyOrMoveConstructor()) {
+      dataCapture_->beginObjectProjection(expression);
+      projectConstructedFields(
+          address, *expression->getConstructor()->getParent(), expression);
+    }
+  }
 }
 
 Andersen::Node Engine::value(const clang::Expr *expr, FunctionId caller) {
@@ -1261,24 +1299,35 @@ bool Engine::writePointer(const clang::Expr *left, Andersen::Node source,
 
 void Engine::invalidatePointer(const clang::Expr *left, const char *reason,
                                FunctionId caller) {
-  // Unsupported mutations affect shared storage, not a new local definition.
-  writePointer(left, unknownValue(reason), caller, /*refineLocal=*/false);
+  // A sequenced local update owns a new definition, but its pointer arithmetic
+  // remains unknown. Escaped or unsupported lvalues still use shared storage.
+  writePointer(left, unknownValue(reason), caller, /*refineLocal=*/true);
 }
 
 void Engine::copyAggregate(Andersen::Node destination, Andersen::Node source,
                            const clang::CXXRecordDecl &record,
-                           const clang::Expr *expression) {
+                           const clang::Expr *expression, bool topLevel) {
+  if (dataCapture_ && topLevel)
+    dataCapture_->beginObjectProjection(expression);
   if (record.isUnion() || record.getNumBases()) {
     pta_.havoc(destination);
-    return;
+    // Retain conservative base effects, while exposing the direct fields when
+    // every base is empty. This is storage projection, not a constructor model.
+    if (record.isUnion() ||
+        std::any_of(record.bases_begin(), record.bases_end(),
+                    [](const auto &base) {
+                      const auto *type = base.getType()->getAsCXXRecordDecl();
+                      return !type || !type->isEmpty();
+                    }))
+      return;
   }
   for (const auto *field : record.fields()) {
     const auto to = pta_.project(destination, nodeFor(field));
     const auto from = pta_.project(source, nodeFor(field));
     if (dataCapture_)
-      dataCapture_->copyField(from, to, expression);
+      dataCapture_->copyField(from, to, expression, topLevel);
     if (const auto *nested = field->getType()->getAsCXXRecordDecl()) {
-      copyAggregate(to, from, *nested, expression);
+      copyAggregate(to, from, *nested, expression, false);
       continue;
     }
     if (field->getType()->isPointerType() ||
@@ -1311,6 +1360,12 @@ void Engine::initializeFields(Andersen::Node base,
         continue;
       }
     }
+    if (const auto *copy = llvm::dyn_cast<clang::CXXConstructExpr>(initial);
+        copy && copy->getConstructor()->isTrivial() &&
+        copy->getConstructor()->isCopyOrMoveConstructor() &&
+        copy->getNumArgs() == 1)
+      if (const auto *type = field->getType()->getAsCXXRecordDecl())
+        copyAggregate(address, addressOf(copy->getArg(0), caller), *type, copy);
     if (dataCapture_)
       dataCapture_->field(address, initial);
     if (field->getType()->isPointerType())
@@ -1394,6 +1449,16 @@ void Engine::initializeAggregate(const clang::VarDecl *decl,
     pta_.address(base, nodeFor(decl));
     copyAggregate(base, addressOf(copy->getArg(0), caller), *record, copy);
     return;
+  }
+  if (!list && decl->hasInit()) {
+    const auto *initial =
+        decl->getInit()->IgnoreImplicit()->IgnoreCasts()->IgnoreImplicit();
+    if (llvm::isa<clang::CallExpr>(initial) && !initial->isGLValue()) {
+      const auto base = pta_.addNode();
+      pta_.address(base, nodeFor(decl));
+      copyAggregate(base, addressOf(initial, caller), *record, initial);
+      return;
+    }
   }
   if (!list) {
     if (!caller.isValid() && decl->hasInit())
@@ -1487,7 +1552,7 @@ std::size_t Engine::site(const clang::Expr *expr,
   siteFact.location = callLocation(sources, expr->getExprLoc(), metadata_);
   siteFact.result = pta_.addNode();
   siteFact.returnsPointer =
-      expr->getType()->isPointerType() ||
+      expr->getType()->isPointerType() || expr->getType()->isRecordType() ||
       (callee && callee->getReturnType()->isReferenceType());
   // Capture format candidates before indirect targets are known. Six bits
   // distinguish output-only, count writes, dynamic and unsupported formats.
@@ -2065,7 +2130,7 @@ bool Engine::Body::VisitVarDecl(clang::VarDecl *decl) {
     const auto site = constructionSite(construct);
     const auto address = engine_.pta_.addNode();
     engine_.pta_.address(address, engine_.nodeFor(decl));
-    engine_.constructionReceiver(site, address);
+    engine_.constructionReceiver(site, address, construct);
   }
   if (engine_.dataCapture_)
     engine_.dataCapture_->variable(decl);
@@ -2118,14 +2183,15 @@ bool Engine::Body::VisitReturnStmt(clang::ReturnStmt *stmt) {
   // A prvalue constructed directly into the return object still has storage.
   if (const auto *result = stmt->getRetValue(); result &&
       result->getType()->isRecordType() && !result->isGLValue())
-    if (const auto *constructed = llvm::dyn_cast<clang::CXXConstructExpr>(
-            result->IgnoreImplicit()->IgnoreCasts()->IgnoreImplicit()))
-      (void)engine_.temporaryRecord(constructed, function_);
+    if (const auto *value =
+            result->IgnoreImplicit()->IgnoreCasts()->IgnoreImplicit();
+        llvm::isa<clang::CXXConstructExpr, clang::InitListExpr>(value))
+      (void)engine_.temporaryRecord(value, function_);
   if (const auto *result = stmt->getRetValue();
-      result &&
-      (result->getType()->isPointerType() || type->isReferenceType())) {
+      result && (result->getType()->isPointerType() ||
+                 type->isReferenceType() || type->isRecordType())) {
     engine_.pta_.copy(engine_.returnNode(function_),
-                      type->isReferenceType()
+                      (type->isReferenceType() || type->isRecordType())
                           ? engine_.addressOf(result, function_)
                           : engine_.value(result, function_));
     if (engine_.retainPointerTargets_ && engine_.dataCapture_ &&
@@ -2304,7 +2370,7 @@ void Engine::extractBody(const clang::FunctionDecl &definition,
           std::vector<const clang::Expr *> args(call->arg_begin(), call->arg_end());
           const auto index = site(call, call->getConstructor(), std::move(args), function);
           // Base subobjects use the enclosing identity, as do base casts.
-          constructionReceiver(index, receiverNode(function));
+          constructionReceiver(index, receiverNode(function), call);
         }
       Body(*this, function).TraverseStmt(initializer->getInit());
     }

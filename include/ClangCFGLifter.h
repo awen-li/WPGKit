@@ -8,6 +8,7 @@
 namespace clang {
 class ASTContext;
 class CFG;
+class CFGBlock;
 class CFGElement;
 } // namespace clang
 
@@ -15,6 +16,7 @@ namespace wpgkit {
 
 class ClangCFGLifter final {
 public:
+  static BlockId blockId(const clang::CFGBlock &);
   // Invokes capture synchronously with the event's point ID, block and offset.
   // CFG elements borrow temporary Clang storage.
   llvm::Expected<FunctionCFG>

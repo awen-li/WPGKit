@@ -1,4 +1,7 @@
 #include "CallGraphPTA.h"
+#include "ClangDataFlow.h"
+#include "clang/AST/ExprCXX.h"
+#include "clang/Analysis/CFG.h"
 #include "DataFlowGraph.h"
 #include "InterCFG.h"
 #include "ProjectionFingerprint.h"
@@ -27,10 +30,9 @@ void add(CallGraphSession &session, const char *code, bool c = false) {
 }
 
 CallGraphResult fixture(const char *code, AnalysisOptions options = {},
-                        bool c = false) {
-  CallGraphSession session(nullptr, {}, {}, options);
-  add(session, code,
-      c); // AST destroyed before either fixed point or DFG construction.
+                        bool c = false, FunctionFactObserver observer = {}) {
+  CallGraphSession session(nullptr, std::move(observer), {}, options);
+  add(session, code, c); // AST destroyed before solving.
   auto result = session.finalize({"entry"});
   if (!result) {
     std::cerr << llvm::toString(result.takeError());
@@ -167,6 +169,41 @@ void scalarUpdates() {
   check(!path(*overwritten.dataFlow, params.at(0), result) &&
             path(*overwritten.dataFlow, params.at(1), result),
         "overwriting an incremented scalar kills the prior definition");
+  const auto pointer =
+      fixture("int *entry(int *a,int *b){int *p=a; ++p; p=b; return p;}");
+  const auto pointerInputs = nodes(pointer, DataNodeKind::Parameter);
+  const auto pointerOutput = nodes(pointer, DataNodeKind::Return).at(0);
+  check(!path(*pointer.dataFlow, pointerInputs.at(0), pointerOutput) &&
+            path(*pointer.dataFlow, pointerInputs.at(1), pointerOutput),
+        "a sequenced pointer update is killed by the following assignment");
+  const auto captured = fixture(
+      "int *entry(int *a,int *b){int *p=a; int *old=p++; p=b; return old;}");
+  const auto capturedInputs = nodes(captured, DataNodeKind::Parameter);
+  const auto capturedOutput = nodes(captured, DataNodeKind::Return).at(0);
+  check(
+      path(*captured.dataFlow, capturedInputs.at(0), capturedOutput) &&
+          !path(*captured.dataFlow, capturedInputs.at(1), capturedOutput),
+      "postfix pointer result retains the incoming dependency after overwrite");
+  for (const auto *update : {"*++p", "*p++", "*--p", "*p--"}) {
+    const auto source =
+        std::string("int entry(int *a,int *b){int *p=a; int old=") + update +
+        "; p=b; return old;}";
+    const auto read = fixture(source.c_str());
+    const auto inputs = nodes(read, DataNodeKind::Parameter);
+    const auto output = nodes(read, DataNodeKind::Return).at(0);
+    check(path(*read.dataFlow, inputs.at(0), output) &&
+              !path(*read.dataFlow, inputs.at(1), output),
+          "dereferenced pointer update captures the old input dependency");
+    const auto replacement =
+        std::string("int *entry(int *a,int *b){int *p=a; int old=") + update +
+        "; p=b; return p;}";
+    const auto overwritten = fixture(replacement.c_str());
+    const auto parameters = nodes(overwritten, DataNodeKind::Parameter);
+    const auto result = nodes(overwritten, DataNodeKind::Return).at(0);
+    check(!path(*overwritten.dataFlow, parameters.at(0), result) &&
+              path(*overwritten.dataFlow, parameters.at(1), result),
+          "dereference does not prevent a subsequent pointer definition kill");
+  }
 }
 
 void singleArgumentUpdate() {
@@ -306,6 +343,13 @@ void calls() {
     const auto incoming = direct.dataFlow->incoming(edge.target);
     check(std::find(incoming.begin(), incoming.end(), edge) != incoming.end(),
           "reverse queries agree with forward edges");
+    if (edge.connection.isValid()) {
+      const auto connected = direct.dataFlow->callEdges(edge.connection);
+      check(
+          std::find(connected.begin(), connected.end(), edge) !=
+              connected.end(),
+          "call queries include extracted receiver, argument and return edges");
+    }
   }
   const auto indirect = fixture(
       "int id(int x){return x;} int entry(int x){auto p=id; return p(x);}");
@@ -348,6 +392,30 @@ void fieldsAndModels() {
              nodes(aggregate, DataNodeKind::Parameter).at(0),
              nodes(aggregate, DataNodeKind::Return).at(0)),
         "aggregate initializers retain scalar field definitions");
+  const auto returned =
+      fixture("struct S{int x,y;}; S entry(int a){return S{a,a+1};}", {true});
+  std::set<DataNodeId> returnedCells;
+  for (auto node : nodes(returned, DataNodeKind::Definition)) {
+    const auto access = returned.dataFlow->memoryTargets(node, true);
+    if (access.exact && !access.unknown)
+      returnedCells.insert(access.locations.begin(), access.locations.end());
+  }
+  check(returnedCells.size() == 2,
+        "direct aggregate return allocates distinct owned field cells");
+  for (
+      const auto *body :
+      {"return capture(a).x;", "auto first=capture(a); return first.x;",
+       "auto first=capture(a); auto second=first; second.x=9; return first.x;"}) {
+    const auto source =
+        std::string{
+            "struct S{int x,y;}; S capture(int a){return S{a,a+1};} int entry(int a){"} +
+        body + "}";
+    const auto copied = fixture(source.c_str(), {true});
+    check(
+        path(*copied.dataFlow, nodes(copied, DataNodeKind::Parameter).at(0),
+             nodes(copied, DataNodeKind::Return).at(0)),
+        "returned aggregate fields retain interprocedural dependencies after AST release");
+  }
   const auto model = fixture(
       "namespace std {template<class T> T&& move(T &x){return static_cast<T&&>(x);}}"
       "int entry(int x){int y=std::move(x); return y;}");
@@ -561,6 +629,57 @@ void methodReceivers() {
 }
 
 void entryObjectStorage() {
+  bool returnedFields = false;
+  const auto inherited = fixture(
+      R"cpp(
+    struct Empty {};
+    struct Layout : Empty {
+      long stride;
+      explicit Layout(long value) : stride(value) {}
+      long get() const { return stride; }
+    };
+    Layout make(long stride) { return Layout(stride); }
+    long entry(long stride) { return make(stride).get(); }
+  )cpp",
+      {.fieldSensitive = true}, false,
+      [&](const clang::FunctionDecl &, const clang::CFG &, BodyId,
+          const ClangDataFlow &data, const LocalDataFlow &) {
+        return [&](const clang::CFGElement &element, CFGPosition, CallSiteId) {
+          if (const auto statement = element.getAs<clang::CFGStmt>())
+            if (const auto *call =
+                    llvm::dyn_cast<clang::CallExpr>(statement->getStmt());
+                call && call->getDirectCallee() &&
+                call->getDirectCallee()->getNameAsString() == "make")
+              returnedFields = data.objectFields(call).size() == 1;
+        };
+      });
+  check(path(*inherited.dataFlow,
+             nodes(inherited, DataNodeKind::Parameter).at(0),
+             nodes(inherited, DataNodeKind::Return).at(0)),
+        "non-aggregate result with an empty base retains its field dependency");
+  check(returnedFields,
+        "empty-base non-aggregate exposes its own returned field storage");
+  const auto conditional = fixture(R"cpp(
+    struct Layout { bool dynamic; long stride; long get() { return stride; } };
+    Layout choose(bool dynamic, long stride) {
+      return dynamic ? Layout{true, 0} : Layout{false, stride};
+    }
+    long entry(bool dynamic, long stride) { return choose(dynamic, stride).get(); }
+  )cpp",
+                                   {.fieldSensitive = true});
+  const auto receiverNodes = nodes(conditional, DataNodeKind::Receiver);
+  check(!receiverNodes.empty(), "conditional aggregate receiver exists");
+  for (auto receiver : receiverNodes) {
+    const auto storage = conditional.dataFlow->memoryTargets(receiver, false);
+    check(
+        !storage.unknown && !storage.locations.empty(),
+        "conditional aggregate return retains resolved construction storage after AST release");
+  }
+  check(
+      path(*conditional.dataFlow,
+           nodes(conditional, DataNodeKind::Parameter).at(1),
+           nodes(conditional, DataNodeKind::Return).at(0)),
+      "conditional construction carries the input stride to the caller's field read");
   const auto program = fixture(R"cpp(
     struct Base { long extent; long rank() const { return extent; } };
     struct Type : Base { long (*infer)(); };
@@ -731,13 +850,8 @@ static void integerArguments() {
     check(fact && fact->argument == id && graph.node(fact->source) &&
               !graph.integerArgument(fact->source),
           "argument/source identity");
-    const auto incoming = graph.incoming(id);
-    check(std::any_of(incoming.begin(), incoming.end(),
-                      [&](auto e) {
-                        return e.kind == DataEdgeKind::Value &&
-                               e.source == fact->source;
-                      }),
-          "source must be the existing value predecessor");
+    check(path(graph, fact->source, id),
+          "typed source remains a predecessor through retained conversions");
     const bool truth = slot == 1 || slot == 4 || slot == 5 || slot == 10;
     const auto conversion = truth       ? IntegerConversion::ToBoolean
                             : slot == 6 ? IntegerConversion::Integral
@@ -788,14 +902,9 @@ static void integerOperations() {
     check(op.result.value() > last && g.integerOperation(op.result) == &op,
           "operation ordering and lookup");
     last = op.result.value();
-    const auto inputs = g.incoming(op.result);
     for (unsigned i = 0; i < op.arity; ++i)
-      check(std::any_of(inputs.begin(), inputs.end(),
-                        [&](const auto &edge) {
-                          return edge.kind == DataEdgeKind::Value &&
-                                 edge.source == op.operands[i].source;
-                        }),
-            "operation invented a dependency");
+      check(path(g, op.operands[i].source, op.result),
+            "typed operand must remain a dependency through conversion nodes");
   }
   const auto args = nodes(result, DataNodeKind::Argument);
   check(args.size() == 7 && !g.integerOperation({}), "argument inventory");
@@ -863,11 +972,351 @@ static void cppIntegerOperations() {
   check(seen, "C++ negation absent");
 }
 
+void callConnectionIndex() {
+  DataFlowGraph graph;
+  const auto formal = graph.addNode({{}, DataNodeKind::Parameter});
+  const auto returned = graph.addNode({{}, DataNodeKind::Return});
+  constexpr unsigned callers = 10000;
+  for (unsigned i = callers; i > 0; --i) {
+    const auto actual = graph.addNode({{}, DataNodeKind::Argument});
+    const auto result = graph.addNode({{}, DataNodeKind::CallResult});
+    const CallConnectionId connection{i};
+    graph.addEdge(actual, formal, DataEdgeKind::ActualFormal, connection);
+    graph.addEdge(returned, result, DataEdgeKind::Return, connection);
+    graph.addEdge(actual, formal, DataEdgeKind::ActualFormal, connection);
+    graph.addEdge(actual, result, DataEdgeKind::Summary);
+  }
+  graph.prepare();
+  for (unsigned i : {1u, callers / 2, callers}) {
+    std::vector<DataEdge> expected;
+    for (const auto &edge : graph.edges())
+      if (edge.connection == CallConnectionId{i})
+        expected.push_back(edge);
+    check(
+        graph.callEdges(CallConnectionId{i}) == expected &&
+            expected.size() == 2,
+        "connection index preserves exact edges and ordering among many callers");
+  }
+  check(graph.callEdges({}).empty() &&
+            graph.callEdges(CallConnectionId{callers + 1}).empty(),
+        "invalid and absent connections do not return unrelated edges");
+  const auto extra = graph.addNode({{}, DataNodeKind::Receiver});
+  graph.addEdge(extra, formal, DataEdgeKind::ActualFormal, CallConnectionId{1});
+  graph.prepare();
+  const auto copied = graph;
+  check(copied.callEdges(CallConnectionId{1}).size() == 3 &&
+            copied.callEdges(CallConnectionId{2}).size() == 2,
+        "prepare rebuilds the owned index after appending edges and copying");
+  graph.prepare();
+  check(graph.callEdges(CallConnectionId{1}) ==
+            copied.callEdges(CallConnectionId{1}),
+        "repeated prepare does not duplicate connection-index entries");
+}
+
+void memoryFootprints() {
+  DataFlowGraph graph;
+  const DataNode nodes[] = {
+      {{BodyId{1}, BlockId{1}, 0}, DataNodeKind::Value},
+      {{BodyId{1}, BlockId{1}, 1}, DataNodeKind::Definition}};
+  graph.addBody(BodyId{1}, nodes);
+  graph.addBody(BodyId{2}, {});
+  const auto partition = graph.addNode({{}, DataNodeKind::Memory});
+  const auto member = graph.addNode({{}, DataNodeKind::Memory});
+  const auto unrelated = graph.addNode({{}, DataNodeKind::Memory});
+  graph.addEdge(partition, member, DataEdgeKind::Location);
+  graph.addEdge(partition, graph.localNode(BodyId{1}, 0), DataEdgeKind::Memory);
+  graph.prepare();
+  const auto *read = graph.memoryFootprint(BodyId{1});
+  check(read && !read->unknown && !read->writes &&
+            read->locations == std::vector{partition, member},
+        "body memory input includes partition aliases without unrelated cells");
+  check(graph.memoryFootprint(BodyId{2}) &&
+            graph.memoryFootprint(BodyId{2})->locations.empty() &&
+            !graph.memoryFootprint(BodyId{2})->unknown &&
+            !graph.memoryFootprint(BodyId{3}),
+        "captured empty body differs from unavailable footprint");
+  graph.addEdge(graph.localNode(BodyId{1}, 1), unrelated, DataEdgeKind::Memory);
+  graph.prepare();
+  check(graph.memoryFootprint(BodyId{1})->writes &&
+            graph.memoryFootprint(BodyId{1})->locations.size() == 3,
+        "write footprints are rebuilt when graph edges grow");
+  graph.addGap({{BodyId{1}, BlockId{1}, 0}, DataGapKind::UnknownAddress, {}});
+  graph.prepare();
+  const auto copy = graph;
+  check(copy.memoryFootprint(BodyId{1})->unknown &&
+            !copy.memoryFootprint(BodyId{2})->unknown,
+        "unknown access cannot be reported as a closed footprint");
+  graph.addGap({{}, DataGapKind::ProgramMemorySummary, {}});
+  graph.prepare();
+  check(
+      !graph.memoryFootprint(BodyId{2})->unknown && graph.gaps().size() == 2,
+      "program memory summary stays explicit without inventing local effects");
+  graph.addGap({{}, DataGapKind::UnknownAddress, {}});
+  graph.prepare();
+  check(graph.memoryFootprint(BodyId{2})->unknown,
+        "unlocated extraction gap prevents a closed footprint for any body");
+}
+
+void programAndLocalEffects() {
+  const auto program =
+      fixture("void external(int *); int pure(){return 42;}"
+              "int entry(int *p){external(p); return pure();}");
+  const auto &graph = *program.dataFlow;
+  check(program.unknownMemoryEffects &&
+            std::any_of(graph.gaps().begin(), graph.gaps().end(),
+                        [](const auto &gap) {
+                          return gap.kind == DataGapKind::ProgramMemorySummary;
+                        }),
+        "program-wide uncertainty remains in the graph");
+  const auto pure =
+      graph.node(nodes(program, DataNodeKind::Return, "pure").at(0))
+          ->position.body;
+  const auto entry =
+      graph.node(nodes(program, DataNodeKind::Return).at(0))->position.body;
+  check(
+      graph.memoryFootprint(pure) && !graph.memoryFootprint(pure)->unknown &&
+          graph.memoryFootprint(pure)->locations.empty() &&
+          !graph.memoryFootprint(pure)->writes &&
+          graph.memoryFootprint(entry)->unknown,
+      "complete pure body stays separate from its caller's unknown external effects");
+}
+
+void aggregateMetadataFootprints() {
+  auto program = fixture(R"cpp(
+    struct Dimension {
+      bool dynamic; long value;
+      static Dimension wrap(long v) {
+        return v == -1 ? Dimension{true, 0} : Dimension{false, v};
+      }
+      Dimension multiply(Dimension other) {
+        if ((!dynamic && value == 0) || (!other.dynamic && other.value == 0))
+          return {false, 0};
+        if (dynamic || other.dynamic) return {true, 0};
+        return {false, value * other.value};
+      }
+    };
+    long entry(long value) {
+      auto lhs = Dimension::wrap(value);
+      return lhs.multiply(Dimension::wrap(3)).value;
+    }
+  )cpp");
+  for (const char *name : {"Dimension::wrap", "Dimension::multiply"}) {
+    const auto returns = nodes(program, DataNodeKind::Return, name);
+    check(!returns.empty(), "metadata helper is analyzed");
+    const auto body = program.dataFlow->node(returns.front())->position.body;
+    const auto *footprint = program.dataFlow->memoryFootprint(body);
+    check(
+        footprint && !footprint->unknown,
+        "aggregate construction and short-circuit conditions have closed memory footprints");
+  }
+}
+
+void uninitializedOutputStorage() {
+  BodyId body;
+  std::vector<std::uint32_t> cells;
+  const auto program = fixture(
+      R"cpp(
+    void descriptor(long input, long &offset, long &stride) { offset = input; stride = input + 1; }
+    long entry(long input) { long offset, stride; descriptor(input, offset, stride); return offset + stride; }
+  )cpp",
+      {.fieldSensitive = true}, false,
+      [&](const clang::FunctionDecl &fn, const clang::CFG &, BodyId id,
+          const ClangDataFlow &data, const LocalDataFlow &) {
+        if (fn.getNameAsString() != "entry")
+          return FunctionFactObserver::result_type{};
+        body = id;
+        return FunctionFactObserver::result_type{
+            [&](const clang::CFGElement &element, CFGPosition, CallSiteId) {
+              if (const auto statement = element.getAs<clang::CFGStmt>())
+                if (const auto *decls =
+                        llvm::dyn_cast<clang::DeclStmt>(statement->getStmt()))
+                  for (const auto *decl : decls->decls())
+                    if (const auto *var = llvm::dyn_cast<clang::VarDecl>(decl);
+                        var && !var->hasInit())
+                      cells.push_back(data.variableNode(var));
+            }};
+      });
+  check(cells.size() == 2 && cells[0] != NoDataIndex &&
+            cells[1] != NoDataIndex && cells[0] != cells[1],
+        "uninitialized output locals expose independent native identities");
+  std::vector<DataNodeId> locations;
+  for (auto cell : cells) {
+    const auto id = program.dataFlow->localNode(body, cell);
+    const auto access = program.dataFlow->memoryTargets(id, true);
+    check(
+        access.exact && !access.unknown && access.locations.size() == 1 &&
+            !access.uniqueStorage &&
+            program.dataFlow->node(id)->position.block.isValid(),
+        "uninitialized declaration has positioned frame storage without global uniqueness");
+    locations.push_back(access.locations.front());
+  }
+  check(locations[0] != locations[1],
+        "output cells remain separate after AST release");
+  check(path(*program.dataFlow, nodes(program, DataNodeKind::Parameter).front(),
+             nodes(program, DataNodeKind::Return).front()),
+        "helper output dependencies reach caller reads");
+}
+
+void integralConversionNodes() {
+  unsigned conversions = 0;
+  const auto program = fixture(
+      R"cpp(
+    long entry(long value) {
+      unsigned char narrowed = static_cast<unsigned char>(value);
+      if (value) return narrowed;
+      return 0;
+    }
+  )cpp",
+      {}, false,
+      [&](const clang::FunctionDecl &, const clang::CFG &, BodyId,
+          const ClangDataFlow &data, const LocalDataFlow &) {
+        return FunctionFactObserver::result_type{[&](const clang::CFGElement
+                                                         &element,
+                                                     CFGPosition, CallSiteId) {
+          const auto statement = element.getAs<clang::CFGStmt>();
+          if (!statement)
+            return;
+          const auto *cast =
+              llvm::dyn_cast<clang::ImplicitCastExpr>(statement->getStmt());
+          if (!cast || (cast->getCastKind() != clang::CK_IntegralCast &&
+                        cast->getCastKind() != clang::CK_IntegralToBoolean))
+            return;
+          const auto result = data.expressionNode(cast);
+          const auto operand = data.expressionNode(cast->getSubExpr());
+          check(result != NoDataIndex && operand != NoDataIndex &&
+                    result != operand,
+                "value-changing conversion must retain a distinct DFG result");
+          ++conversions;
+        }};
+      });
+  check(conversions >= 2, "Boolean and extending conversion controls reached");
+  check(path(*program.dataFlow, nodes(program, DataNodeKind::Parameter).front(),
+             nodes(program, DataNodeKind::Return).front()),
+        "conversion dependencies survive AST release");
+}
+
+void referenceCallLoadNodes() {
+  unsigned loads = 0;
+  fixture(
+      "long &slot(); long entry() { return slot(); }", {}, false,
+      [&](const clang::FunctionDecl &, const clang::CFG &, BodyId,
+          const ClangDataFlow &data, const LocalDataFlow &) {
+        return FunctionFactObserver::result_type{[&](const clang::CFGElement &e,
+                                                     CFGPosition, CallSiteId) {
+          const auto statement = e.getAs<clang::CFGStmt>();
+          const auto *cast = statement
+                                 ? llvm::dyn_cast<clang::ImplicitCastExpr>(
+                                       statement->getStmt())
+                                 : nullptr;
+          if (!cast || cast->getCastKind() != clang::CK_LValueToRValue ||
+              !llvm::isa<clang::CallExpr>(cast->getSubExpr()))
+            return;
+          const auto value = data.expressionNode(cast);
+          const auto address = data.expressionNode(cast->getSubExpr());
+          check(
+              value != NoDataIndex && address != NoDataIndex &&
+                  value != address,
+              "reference-return address and loaded value have distinct identities");
+          ++loads;
+        }};
+      });
+  check(loads == 1, "reference-return load observed");
+}
+
+void referenceCallMemoryDependencies() {
+  BodyId body;
+  std::uint32_t load = NoDataIndex;
+  const auto program = fixture(
+      "long &slot(long &value) { return value; } "
+      "long entry(long initial, long updated, long unrelated) { "
+      "long extent=initial; long other=unrelated; "
+      "slot(extent)=updated; return slot(extent); }",
+      {}, false,
+      [&](const clang::FunctionDecl &function, const clang::CFG &, BodyId id,
+          const ClangDataFlow &data, const LocalDataFlow &) {
+        if (function.getNameAsString() != "entry")
+          return FunctionFactObserver::result_type{};
+        body = id;
+        return FunctionFactObserver::result_type{
+            [&](const clang::CFGElement &element, CFGPosition, CallSiteId) {
+              const auto statement = element.getAs<clang::CFGStmt>();
+              const auto *cast = statement
+                                     ? llvm::dyn_cast<clang::ImplicitCastExpr>(
+                                           statement->getStmt())
+                                     : nullptr;
+              if (cast && cast->getCastKind() == clang::CK_LValueToRValue &&
+                  llvm::isa<clang::CallExpr>(cast->getSubExpr()))
+                load = data.expressionNode(cast);
+            }};
+      });
+  check(load != NoDataIndex, "reference-call memory load observed");
+  const auto loaded = program.dataFlow->localNode(body, load);
+  const auto targets = program.dataFlow->memoryTargets(loaded, false);
+  check(!targets.unknown && targets.locations.size() == 1,
+        "reference-return load reads its existing PTA referent");
+  const auto inputs = nodes(program, DataNodeKind::Parameter);
+  const auto returned = nodes(program, DataNodeKind::Return).at(0);
+  check(path(*program.dataFlow, inputs.at(1), loaded) &&
+            path(*program.dataFlow, loaded, returned),
+        "write through returned reference reaches subsequent native load");
+  check(!path(*program.dataFlow, inputs.at(2), returned),
+        "reference-return access does not merge unrelated storage");
+}
+
+void referenceBindingNodes() {
+  std::set<std::uint32_t> bindings;
+  const auto program = fixture(
+      "long entry(long *p) { auto &r = *p; auto &s = r; s = 9; return r; }", {},
+      false,
+      [&](const clang::FunctionDecl &, const clang::CFG &, BodyId,
+          const ClangDataFlow &data, const LocalDataFlow &) {
+        return FunctionFactObserver::result_type{[&](const clang::CFGElement
+                                                         &element,
+                                                     CFGPosition, CallSiteId) {
+          const auto statement = element.getAs<clang::CFGStmt>();
+          const auto *decls =
+              statement ? llvm::dyn_cast<clang::DeclStmt>(statement->getStmt())
+                        : nullptr;
+          if (!decls)
+            return;
+          for (const auto *decl : decls->decls()) {
+            const auto *var = llvm::dyn_cast<clang::VarDecl>(decl);
+            if (!var || !var->getType()->isReferenceType())
+              continue;
+            const auto binding = data.variableNode(var);
+            check(
+                binding != NoDataIndex &&
+                    binding != data.expressionNode(var->getInit()) &&
+                    bindings.insert(binding).second,
+                "each reference binding is distinct from its initializer value");
+          }
+        }};
+      });
+  check(
+      bindings.size() == 2 && !program.dataFlow->gaps().empty() &&
+          std::all_of(program.dataFlow->gaps().begin(),
+                      program.dataFlow->gaps().end(),
+                      [](const auto &gap) {
+                        return gap.kind == DataGapKind::UnknownAddress;
+                      }),
+      "reference binding retains conservative uncertainty for an unconstrained input pointer");
+}
+
 int main() {
   integerOperations();
   cppIntegerOperations();
   integerArguments();
   aggregateInitializerPositions();
+
+  referenceCallMemoryDependencies();
+  referenceCallLoadNodes();
+  referenceBindingNodes();
+  integralConversionNodes();
+  uninitializedOutputStorage();
+  aggregateMetadataFootprints();
+  programAndLocalEffects();
+  memoryFootprints();
+  callConnectionIndex();
   constructorReceivers();
   uniqueGlobalStorage();
   entryObjectStorage();

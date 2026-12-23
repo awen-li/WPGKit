@@ -31,10 +31,20 @@ public:
   void variable(const clang::VarDecl *variable);
   void parameters(const clang::FunctionDecl &function);
   void field(std::uint32_t address, const clang::Expr *initializer);
+
+  void beginObjectProjection(const clang::Expr *expression) {
+    projectedObjects_[expression].clear();
+  }
+
+  // Read projections of constructed storage; no initialization is inferred.
+  void constructedField(std::uint32_t address, const clang::Expr *expression);
   void copyField(std::uint32_t source, std::uint32_t destination,
-                 const clang::Expr *expression);
+                 const clang::Expr *expression, bool topLevel);
   [[nodiscard]] std::span<const std::pair<std::uint32_t, std::uint32_t>>
   copiedFields(const clang::Expr *) const;
+  // Existing source-side field accesses from trivial copies of this local.
+  [[nodiscard]] std::vector<std::uint32_t>
+  copiedSourceFields(const clang::Expr *) const;
   void assignment(const clang::BinaryOperator *assignment);
   void increment(const clang::UnaryOperator *expression);
   void call(const clang::Expr *expression, CallSiteId site,
@@ -76,6 +86,7 @@ public:
     bool reference = false;
   };
 
+  [[nodiscard]] std::vector<std::uint32_t> objectFields(const clang::Expr *) const;
   [[nodiscard]] StorageAccess storageAccess(const clang::Expr *) const;
   // Ordered existing events for an initialized local record. A client must
   // account for recursive frames before treating its cells as unique.
@@ -86,7 +97,6 @@ public:
   [[nodiscard]] std::vector<std::uint32_t> capturedReads() const;
 
 private:
-  std::vector<std::uint32_t> objectFields(const clang::Expr *) const;
   std::uint32_t node(const clang::Stmt *statement);
   void memory(const clang::Expr *expression, std::uint32_t event, bool write);
   void read(const clang::DeclRefExpr *expression, std::uint32_t event);
@@ -105,6 +115,7 @@ private:
   Storage storage_;
   Storage capture_;
   std::map<const clang::VarDecl *, std::uint32_t> captures_;
+  std::map<const clang::VarDecl *, std::uint32_t> localBindings_;
   std::map<const clang::Stmt *, std::uint32_t> nodes_;
   std::set<const clang::Stmt *> observed_;
   std::map<CallSiteId, std::size_t> calls_;
@@ -112,6 +123,7 @@ private:
   std::map<const clang::Expr *,
            std::vector<std::pair<std::uint32_t, std::uint32_t>>>
       copies_;
+  std::map<const clang::Expr *, std::vector<std::uint32_t>> projectedObjects_;
 };
 
 } // namespace wpgkit

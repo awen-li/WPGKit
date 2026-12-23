@@ -2,9 +2,18 @@
 #include "PlainCRecord.h"
 #include "clang/AST/DeclCXX.h"
 #include "clang/AST/ExprCXX.h"
+#include <algorithm>
 
 namespace wpgkit {
 namespace {
+bool fieldStorage(const clang::CXXRecordDecl *record) {
+  return record && !record->isUnion() &&
+         std::all_of(record->bases_begin(), record->bases_end(),
+                     [](const auto &base) {
+                       const auto *type = base.getType()->getAsCXXRecordDecl();
+                       return type && type->isEmpty();
+                     });
+}
 const clang::VarDecl *storageVariable(const clang::Expr *expr) {
   const auto *ref =
       llvm::dyn_cast<clang::DeclRefExpr>(expr->IgnoreParenImpCasts());
@@ -36,32 +45,58 @@ const clang::Expr *addressed(const clang::Expr *expr) {
 std::vector<std::uint32_t>
 ClangDataFlow::objectFields(const clang::Expr *expr) const {
   const auto *decl = storageVariable(expr);
-  if (!decl || !decl->hasLocalStorage() || decl->getType()->isReferenceType() ||
-      decl->getType().isVolatileQualified())
+  if (decl && (!decl->hasLocalStorage() || decl->getType()->isReferenceType() ||
+               decl->getType().isVolatileQualified()))
     return {};
-  const auto *list =
-      llvm::dyn_cast_or_null<clang::InitListExpr>(decl->getInit());
-  if (!list)
-    return {};
-  if (const auto *record = decl->getType()->getAsCXXRecordDecl()) {
-    if (!record->isAggregate() || record->isUnion() || record->getNumBases())
+  const auto *list = llvm::dyn_cast_or_null<clang::InitListExpr>(
+      decl ? decl->getInit() : expr);
+  const auto type = decl ? decl->getType() : expr->getType();
+  if (const auto *record = type->getAsCXXRecordDecl()) {
+    record = record->getDefinition();
+    if (!fieldStorage(record))
       return {};
     for (const auto *field : record->fields())
       if (field->getType()->isReferenceType() ||
           field->getType().isVolatileQualified())
         return {};
-  } else if (!decl->getType()->isArrayType() &&
-             !plainCRecord(decl->getType()->getAsRecordDecl())) {
+  } else if (!type->isArrayType() && !plainCRecord(type->getAsRecordDecl())) {
     return {};
+  }
+  if (!list) {
+    const auto copied = projectedObjects_.find(expr);
+    return copied == projectedObjects_.end() ? std::vector<std::uint32_t>{}
+                                             : copied->second;
   }
   std::vector<std::uint32_t> fields;
   for (const auto *value : list->inits()) {
+    if (llvm::isa<clang::InitListExpr>(value))
+      return {};
     const auto field = fieldNode(value);
     if (field == NoDataIndex)
       return {};
     fields.push_back(field);
   }
   return fields;
+}
+
+std::vector<std::uint32_t>
+ClangDataFlow::copiedSourceFields(const clang::Expr *expr) const {
+  const auto *variable = storageVariable(expr);
+  if (!variable || !localObject(expr))
+    return {};
+  for (const auto &[expression, fields] : copies_) {
+    const auto *copy = llvm::dyn_cast<clang::CXXConstructExpr>(expression);
+    if (!copy || !copy->getConstructor()->isTrivial() ||
+        !copy->getConstructor()->isCopyOrMoveConstructor() ||
+        copy->getNumArgs() != 1 || storageVariable(copy->getArg(0)) != variable)
+      continue;
+    std::vector<std::uint32_t> result;
+    for (const auto &[from, to] : fields)
+      result.push_back(from);
+    if (!result.empty())
+      return result;
+  }
+  return {};
 }
 
 ClangDataFlow::StorageAccess
@@ -84,8 +119,7 @@ ClangDataFlow::storageAccess(const clang::Expr *expr) const {
   if (!field || !member->isArrow())
     return result;
   const auto *record = llvm::dyn_cast<clang::CXXRecordDecl>(field->getParent());
-  if ((record && record->isAggregate() && !record->isUnion() &&
-       !record->getNumBases() && !field->getType()->isReferenceType()) ||
+  if ((fieldStorage(record) && !field->getType()->isReferenceType()) ||
       (!record && plainCRecord(field->getParent()) &&
        !member->getBase()->getType()->getPointeeType().isVolatileQualified())) {
     result.record = member->getBase();

@@ -1,14 +1,25 @@
 #include "ClangCFGLifter.h"
 #include "Clang18.h"
+#include "ClangCFGEdges.h"
 #include "clang/Analysis/CFG.h"
 #include "clang/AST/ExprCXX.h"
 #include "clang/AST/StmtCXX.h"
 
 namespace wpgkit {
-namespace {
 
-BlockId blockId(const clang::CFGBlock &block) {
+BlockId ClangCFGLifter::blockId(const clang::CFGBlock &block) {
   return BlockId{static_cast<std::uint64_t>(block.getBlockID()) + 1};
+}
+
+namespace {
+bool hasCallSplit(const clang::CFGBlock &block) {
+  // Clang CFGBuilder::VisitCallExpr creates the normal successor first, then
+  // the EH successor. Restrict this annotation to its returning-call shape.
+  if (block.empty() || block.getTerminator().isValid() ||
+      block.hasNoReturnElement() || block.succ_size() != 2)
+    return false;
+  const auto last = block.rbegin()->getAs<clang::CFGStmt>();
+  return last && llvm::isa<clang::CallExpr>(last->getStmt());
 }
 
 std::optional<CFGEventKind> eventKind(const clang::CFGElement &element) {
@@ -216,6 +227,7 @@ llvm::Expected<FunctionCFG> ClangCFGLifter::lift(
     return failure("Clang could not construct the function CFG");
 
   std::vector<CFGBlock> blocks(source->size());
+  const auto rangeEntries = rangeConditionEntries(*source);
   std::uint64_t nextPoint = 0;
   for (const clang::CFGBlock *original : *source) {
     const auto index = original->getBlockID();
@@ -236,12 +248,17 @@ llvm::Expected<FunctionCFG> ClangCFGLifter::lift(
     block.terminator = terminatorKind(terminator);
     if (terminator.isValid() && !block.terminator)
       return failure("Clang CFG contains an unsupported terminator kind");
+    const bool callSplit = hasCallSplit(*original);
     for (const auto &successor : original->succs()) {
       CFGSuccessor edge;
+      if (callSplit)
+        edge.flow = block.successors.empty() ? CFGFlowKind::CallNormal
+                                             : CFGFlowKind::CallExceptional;
       if (const auto *target = successor.getReachableBlock())
-        edge.reachable = blockId(*target);
+        edge.reachable =
+            blockId(*rangeSuccessor(rangeEntries, original, target));
       if (const auto *target = successor.getPossiblyUnreachableBlock())
-        edge.pruned = blockId(*target);
+        edge.pruned = blockId(*rangeSuccessor(rangeEntries, original, target));
       block.successors.push_back(edge);
     }
     classifyContinuation(*original, block);

@@ -1,6 +1,6 @@
+#include "../src/clang/PlainCRecord.h"
 #include "CallGraphPTA.h"
 #include "ClangDataFlow.h"
-#include "../src/clang/PlainCRecord.h"
 #include "clang/AST/ExprCXX.h"
 #include "clang/Analysis/CFG.h"
 #include "clang/Tooling/Tooling.h"
@@ -23,7 +23,7 @@ struct Evidence {
   BodyId body;
   std::vector<std::uint32_t> array, borrowed;
   unsigned ordinaryReads = 0, lambdaValues = 0, lambdaReferences = 0,
-           captures = 0;
+           captures = 0, incompleteQueries = 0;
 };
 
 void project(Evidence &e, const ClangDataFlow &data, const clang::Stmt *stmt) {
@@ -35,6 +35,12 @@ void project(Evidence &e, const ClangDataFlow &data, const clang::Stmt *stmt) {
   const auto *expr = llvm::dyn_cast<clang::Expr>(stmt);
   if (!expr)
     return;
+  if (const auto *record = expr->getType()->getAsCXXRecordDecl();
+      record && !record->getDefinition()) {
+    ++e.incompleteQueries;
+    check(data.objectFields(expr).empty(),
+          "opaque metadata has no aggregate storage projection");
+  }
   const auto access = data.storageAccess(expr);
   if (const auto *member = llvm::dyn_cast<clang::MemberExpr>(expr);
       member && member->isArrow()) {
@@ -82,7 +88,9 @@ void storageProjection() {
   };
   auto ast = clang::tooling::buildASTFromCodeWithArgs(R"cpp(
     struct Slots { long first, second; };
-    long entry(bool choose, unsigned i) {
+    struct Opaque;
+    long entry(bool choose, unsigned i, Opaque &opaque) {
+      (void)opaque;
       Slots x{1, 2}, y{3, 4};
       Slots *p = choose ? &x : &y;
       long before = p->second;
@@ -101,6 +109,8 @@ void storageProjection() {
   ast.reset();
   auto program = session.finalize({"entry"});
   check(static_cast<bool>(program), "finish without AST");
+  check(evidence.incompleteQueries > 0,
+        "incomplete class projection exercised during native extraction");
   check(evidence.ordinaryReads == 2,
         "conditional and reassigned pointer paths");
   check(evidence.lambdaValues == 1 && evidence.lambdaReferences == 1 &&
@@ -117,6 +127,127 @@ void storageProjection() {
     }
 }
 
+void copiedSourceProjection() {
+  unsigned reads = 0, absent = 0;
+  BodyId body;
+  std::set<const clang::Stmt *> seen;
+  std::vector<std::uint32_t> fields;
+  FunctionFactObserver observer =
+      [&](const clang::FunctionDecl &function, const clang::CFG &, BodyId id,
+          const ClangDataFlow &data, const LocalDataFlow &) -> CFGFactObserver {
+    if (function.getNameAsString() != "capture")
+      return {};
+    body = id;
+    return [&, view = &data](const clang::CFGElement &element, CFGPosition,
+                             CallSiteId) {
+      auto inspect = [&](auto &&self, const clang::Stmt *statement) -> void {
+        if (!statement || !seen.insert(statement).second)
+          return;
+        for (const auto *child : statement->children())
+          self(self, child);
+        const auto *ref = llvm::dyn_cast<clang::DeclRefExpr>(statement);
+        if (!ref)
+          return;
+        const auto name = ref->getDecl()->getNameAsString();
+        if (name == "first") {
+          auto current = view->copiedSourceFields(ref);
+          check(
+              current.size() == 2 && (fields.empty() || fields == current),
+              "separate references to one source share existing field accesses");
+          fields = std::move(current);
+          ++reads;
+        } else if (name == "second" || name == "borrowed") {
+          check(
+              view->copiedSourceFields(ref).empty(),
+              "no copied source invented for another object or borrowed reference");
+          ++absent;
+        }
+      };
+      if (const auto statement = element.getAs<clang::CFGStmt>())
+        inspect(inspect, statement->getStmt());
+    };
+  };
+  auto ast = clang::tooling::buildASTFromCodeWithArgs(
+      "struct Handle { const void *owner; long dimension; }; void use(const Handle&);"
+      "struct Capture { Handle handle; long tag; };"
+      "Capture capture(Handle first, Handle second, Handle &borrowed) {"
+      "Capture copy{first, 4}; use(first); use(second); use(borrowed); return copy; }",
+      {"-std=c++20"});
+  check(ast && !ast->getDiagnostics().hasErrorOccurred(),
+        "parse captured metadata");
+  CallGraphSession session(nullptr, observer, {}, {.fieldSensitive = true});
+  session.addUnit(ast->getASTContext());
+  ast.reset();
+  auto program = session.finalize({"capture"});
+  check(bool(program) && reads >= 2 && absent >= 2,
+        "exercise source identity resolution");
+  for (auto field : fields)
+    check(program->dataFlow->node(program->dataFlow->localNode(body, field)) !=
+              nullptr,
+          "field access survives AST release as an existing graph node");
+}
+
+void constructedProjection() {
+  BodyId body;
+  std::vector<std::uint32_t> fields;
+  unsigned constructions = 0;
+  FunctionFactObserver observer =
+      [&](const clang::FunctionDecl &function, const clang::CFG &, BodyId id,
+          const ClangDataFlow &data, const LocalDataFlow &) -> CFGFactObserver {
+    if (function.getNameAsString() != "entry")
+      return {};
+    body = id;
+    return [&, view = &data](const clang::CFGElement &element, CFGPosition,
+                             CallSiteId) {
+      const auto statement = element.getAs<clang::CFGStmt>();
+      const auto *ctor =
+          statement
+              ? llvm::dyn_cast<clang::CXXConstructExpr>(statement->getStmt())
+              : nullptr;
+      if (!ctor || ctor->getConstructor()->isCopyOrMoveConstructor())
+        return;
+      const auto projected = view->objectFields(ctor);
+      check(
+          projected.size() == 2 && projected == view->objectFields(ctor),
+          "constructor storage exposes stable scalar leaves, including nested records");
+      check(
+          view->copiedFields(ctor).empty(),
+          "storage projection must not assert a structural copy or initialization");
+      fields.insert(fields.end(), projected.begin(), projected.end());
+      ++constructions;
+    };
+  };
+  auto ast = clang::tooling::buildASTFromCodeWithArgs(R"cpp(
+    struct Status { bool accepted; long rank; Status(bool, long); };
+    struct Nested { struct Payload { bool accepted; long rank; } payload;
+                    Nested(bool, long); };
+    void consume(Status, Nested);
+    Status entry(bool valid, long rank) {
+      Status local(valid, rank);
+      consume(local, Nested(valid, rank));
+      return Status(valid, rank);
+    }
+  )cpp",
+                                                      {"-std=c++20"});
+  check(ast && !ast->getDiagnostics().hasErrorOccurred(), "parse constructors");
+  CallGraphSession session(nullptr, observer, {}, {.fieldSensitive = true});
+  session.addUnit(ast->getASTContext());
+  ast.reset();
+  auto program = session.finalize({"entry"});
+  check(bool(program) && constructions == 3,
+        "observe local, argument and return construction");
+  const std::set<std::uint32_t> unique(fields.begin(), fields.end());
+  check(unique.size() == fields.size(), "independent object field identities");
+  for (const auto field : fields) {
+    const auto node = program->dataFlow->localNode(body, field);
+    const auto read = program->dataFlow->memoryTargets(node, false);
+    check(!read.locations.empty(),
+          "projected fields retain WPG memory locations after AST release");
+  }
+  check(std::any_of(program->calls.begin(), program->calls.end(),
+                    [](const auto &call) { return call.unresolved; }),
+        "unmodeled constructors remain conservative external calls");
+}
 void cStorageProjection() {
   Evidence evidence;
   FunctionFactObserver observer =
@@ -171,5 +302,7 @@ void cStorageProjection() {
 
 int main() {
   cStorageProjection();
+  constructedProjection();
   storageProjection();
+  copiedSourceProjection();
 }
