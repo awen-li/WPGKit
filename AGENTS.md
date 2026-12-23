@@ -19,6 +19,11 @@ forms through the external-client installation regression. Retain provenance
 and license notices. Test a component before building new capabilities on it.
 Do not run full linked-IREE benchmarks for routine changes.
 
-Keep all build outputs, logs, scratch files, and downloaded dependencies under
-`.work-tmp/`, which stays ignored. Create `.work-tmp/tmp` and set TMPDIR, TMP,
-and TEMP to its absolute path for tools that create temporary files.
+When working inside GuardRT, keep all build outputs, logs, scratch files, and
+downloaded dependencies under the GuardRT root's `.work-tmp/wpgkit/` directory
+(relative to this checkout: `../.work-tmp/wpgkit/`). Do not create a separate
+scratch directory inside WPGKit. For a standalone WPGKit checkout, use its
+root `.work-tmp/` instead. Keep the scratch directory ignored, create its `tmp`
+subdirectory, and set TMPDIR, TMP, and TEMP to that absolute path for tools
+that create temporary files. Reconfigure build trees after relocating them;
+CMake caches and generated build files may contain absolute paths.

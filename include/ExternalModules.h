@@ -1,6 +1,9 @@
 #pragma once
 
 #include "CallEffects.h"
+#include <string>
+#include <unordered_map>
+#include <vector>
 
 namespace clang {
 class ASTContext;
@@ -183,6 +186,15 @@ public:
   // conservative summary. WPG owns scheduling and applying global uncertainty.
   ExternalModules() = default;
 
+  // Caller-qualified contract: every non-null result denotes fresh storage.
+  // Null/failure and all unrelated effects remain possible. Native bodies win.
+  struct Allocation {
+    std::string symbol, usr;
+    unsigned arity = 0;
+  };
+
+  explicit ExternalModules(std::vector<Allocation> allocations);
+
   static ExternalModules empty() {
     return ExternalModules(false);
   }
@@ -244,6 +256,7 @@ private:
   ExternalModel recognize(const clang::FunctionDecl &declaration) const;
 
   bool enabled_ = true;
+  std::unordered_map<std::string, Allocation> allocations_;
 };
 
 } // namespace wpgkit

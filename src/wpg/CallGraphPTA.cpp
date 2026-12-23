@@ -1306,7 +1306,7 @@ void Engine::initializeFields(Andersen::Node base,
     const auto *initial = list.getInit(index++);
     const auto address = pta_.project(base, nodeFor(field));
     if (const auto *nested = llvm::dyn_cast<clang::InitListExpr>(initial)) {
-      if (const auto *type = field->getType()->getAsCXXRecordDecl()) {
+      if (const auto *type = field->getType()->getAsRecordDecl()) {
         initializeFields(address, *type, *nested, caller);
         continue;
       }
@@ -1378,8 +1378,7 @@ void Engine::initializeAggregate(const clang::VarDecl *decl,
   }
   if (!record) {
     const auto *c = decl->getType()->getAsRecordDecl();
-    if (list && decl->hasLocalStorage() &&
-        !decl->getType().isVolatileQualified() && plainCRecord(c)) {
+    if (list && !decl->getType().isVolatileQualified() && plainCRecord(c, true)) {
       const auto base = pta_.addNode();
       pta_.address(base, nodeFor(decl));
       initializeFields(base, *c, *list, caller);
