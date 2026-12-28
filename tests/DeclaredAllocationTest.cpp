@@ -77,8 +77,8 @@ int main() {
             ExternalModules({{"custom_alloc", "c:@F@custom_alloc", 2}}))) == 0,
         "arity mismatch matched");
   check(model(analyze(ExternalModules({contract}), true)) ==
-            ExternalModel::Unknown,
-        "native body must take precedence");
+            ExternalModel::DefaultAllocate,
+        "explicit allocation contract must bind a body-backed API result");
   bool rejected = false;
   try {
     ExternalModules duplicate({contract, contract});
@@ -87,5 +87,5 @@ int main() {
   }
   check(rejected, "duplicate contract accepted");
   std::cout
-      << "declared allocation, qualification, matching and body precedence passed\n";
+      << "declared allocation, qualification, matching and body override passed\n";
 }

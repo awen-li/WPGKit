@@ -187,7 +187,9 @@ public:
   ExternalModules() = default;
 
   // Caller-qualified contract: every non-null result denotes fresh storage.
-  // Null/failure and all unrelated effects remain possible. Native bodies win.
+  // Null/failure and all unrelated effects remain possible. An explicit
+  // contract supplies the abstract allocation identity even for a body-backed
+  // declaration; it does not claim concrete uniqueness or completion.
   struct Allocation {
     std::string symbol, usr;
     unsigned arity = 0;

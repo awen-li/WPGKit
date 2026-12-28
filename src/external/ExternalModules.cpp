@@ -2090,9 +2090,9 @@ ExternalModules::recognize(const clang::FunctionDecl &decl) const {
     return M::TrivialDefaultConstructor;
   }
 
-  // Analyze supplied implementations instead of overriding their behavior.
-  if (decl.hasBody())
-    return M::Unknown;
+  // An explicit allocation contract is an API-level summary. It supplies the
+  // fresh-result identity while the native body remains available to clients
+  // through ordinary source coverage; it is not an inferred allocation.
   if (!allocations_.empty() && !decl.isVariadic() &&
       decl.getReturnType()->isPointerType()) {
     llvm::SmallString<128> identity;
@@ -2100,8 +2100,9 @@ ExternalModules::recognize(const clang::FunctionDecl &decl) const {
       const auto found = allocations_.find(identity.str().str());
       if (found != allocations_.end() &&
           found->second.symbol == decl.getQualifiedNameAsString() &&
-          found->second.arity == decl.getNumParams())
+          found->second.arity == decl.getNumParams()) {
         return M::DefaultAllocate; // Existing fresh-result PTA transfer.
+      }
     }
   }
   if (decl.getBuiltinID())

@@ -720,6 +720,20 @@ private:
   std::set<const clang::FunctionDecl *> currentSeenDefinitions_;
   std::vector<Andersen::Fact> globalFacts_;
   std::vector<CallGraphResult::NativeRecordField> nativeRecordFields_;
+
+  // A function stored in a native record is a potential callback even when
+  // there is no ordinary call-site edge to use for activation.  Keep this
+  // reachability separate from call edges: it makes the body available to
+  // downstream clients without claiming that the callback is definitely
+  // invoked.
+  void activateAddressedCallback(FunctionId id) {
+    auto &function = functionAt(id);
+    if (!function.body || function.usesModel()) return;
+    if (reached_.insert(id).second) {
+      markBodyDirty(id);
+      enqueueFunction(id);
+    }
+  }
   std::set<TextId> inventoryLimitations_;
   bool inventoryUnknownMemoryEffects_ = false;
   const clang::FunctionDecl *activeDefinition_ = nullptr;
@@ -1279,9 +1293,22 @@ bool Engine::writePointer(const clang::Expr *left, Andersen::Node source,
     }
   } else if (const auto *member = llvm::dyn_cast<clang::MemberExpr>(left);
              member && llvm::isa<clang::FieldDecl>(member->getMemberDecl())) {
-    const auto node = member->getMemberDecl()->getType()->isReferenceType()
-                          ? fieldNode(member, caller)
-                          : fieldAddress(member, caller);
+    const auto *field = llvm::cast<clang::FieldDecl>(member->getMemberDecl());
+    const auto address = fieldAddress(member, caller);
+    // Preserve pointer-bearing field stores as generic record facts.  This is
+    // the dynamic counterpart of designated initializers: downstream clients
+    // can associate a later callable/resource value with the object that owns
+    // the field, while PTA remains the authority for possible object targets.
+    if (field->getType()->isPointerType() || field->getType()->isReferenceType()) {
+      const auto object = member->isArrow()
+                              ? value(member->getBase(), caller)
+                              : addressOf(member->getBase(), caller);
+      nativeRecordFields_.push_back({object, address, source,
+                                     field->getNameAsString(),
+                                     field->getType()->isPointerType()});
+    }
+    const auto node = field->getType()->isReferenceType() ? fieldNode(member, caller)
+                                                          : address;
     pta_.store(node, source);
   } else if (const auto *deref = llvm::dyn_cast<clang::UnaryOperator>(left);
              deref && deref->getOpcode() == clang::UO_Deref) {
@@ -1344,6 +1371,16 @@ void Engine::initializeFields(Andersen::Node base,
                               const clang::RecordDecl &record,
                               const clang::InitListExpr &list,
                               FunctionId caller) {
+  // Clang keeps designated and macro-expanded initializers in a syntactic
+  // form alongside a semantic form.  The syntactic form contains only the
+  // written clauses, so indexing it against RecordDecl::fields() shifts every
+  // field after an omitted/designated member.  Native record projection is
+  // consumed by downstream clients as a field-to-value relation; use the
+  // semantic form whenever Clang provides it so each initializer is paired
+  // with its declared field.  This is generic C/C++ evidence handling, not a
+  // CPython-specific callback rule.
+  if (const auto *semantic = list.getSemanticForm())
+    return initializeFields(base, record, *semantic, caller);
   const auto *cpp = llvm::dyn_cast<clang::CXXRecordDecl>(&record);
   if (record.isUnion() || (cpp && cpp->getNumBases())) {
     pta_.havoc(base);
@@ -1438,7 +1475,17 @@ void Engine::initializeAggregate(const clang::VarDecl *decl,
   }
   if (!record) {
     const auto *c = decl->getType()->getAsRecordDecl();
-    if (list && !decl->getType().isVolatileQualified() && plainCRecord(c, true)) {
+    // Global C runtime descriptors are often large designated-initializer
+    // structs (for example CPython's PyTypeObject) and therefore do not meet
+    // the flat-record predicate used for ordinary local storage queries.  The
+    // pointer/reference fields still carry useful native correspondence.  The
+    // initializer is the semantic form, so initializeFields can safely retain
+    // those fields while ignoring unsupported scalar effects.
+    const bool globalCRecord =
+        c && c->isStruct() && c->isCompleteDefinition() &&
+        !llvm::isa<clang::CXXRecordDecl>(c);
+    if (list && !decl->getType().isVolatileQualified() &&
+        (plainCRecord(c, true) || (!caller.isValid() && globalCRecord))) {
       const auto base = pta_.addNode();
       pta_.address(base, nodeFor(decl));
       initializeFields(base, *c, *list, caller);
@@ -2835,6 +2882,17 @@ llvm::Error Engine::solve() {
           found != callbackUsers_.end())
         for (const auto index : found->second)
           enqueueFallback(index);
+    }
+    // Native record initializers can be the only evidence that a function is
+    // a callback target.  Publish and analyze those bodies even without
+    // fabricating an ordinary call edge; the callback remains MAY-executed at
+    // the public boundary.
+    for (const auto &field : nativeRecordFields_) {
+      for (const auto object : pta_.pointsTo(field.initializer)) {
+        const auto found = objectFunctions_.find(object);
+        if (found != objectFunctions_.end())
+          activateAddressedCallback(found->second);
+      }
     }
     for (const auto i : std::exchange(pendingIndirect_, {})) {
       ++statistics_.resolvedIndirectCalls;

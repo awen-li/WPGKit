@@ -296,6 +296,14 @@ void ClangDataFlow::assignment(const clang::BinaryOperator *assignment) {
   if (!assignment->isAssignmentOp())
     return;
   const auto event = node(assignment);
+  // A function-pointer assignment is itself a native value-to-storage
+  // correspondence.  Preserve the callable target on the assignment event so
+  // downstream record projections can follow a field write just as they
+  // follow an aggregate initializer.  This is generic C/C++ evidence
+  // extraction; it does not infer that the target is invoked.
+  const auto *right = assignment->getRHS()->IgnoreParenImpCasts();
+  if (right->getType()->isFunctionPointerType())
+    facts_.associateCallable(event, pointer_(right));
   const auto *left = assignment->getLHS()->IgnoreParenImpCasts();
   if (const auto *ref = llvm::dyn_cast<clang::DeclRefExpr>(left))
     if (const auto definition = locals_.write(ref).data) {
@@ -405,7 +413,15 @@ binaryOpcode(clang::BinaryOperatorKind kind) {
 
 void ClangDataFlow::integerOperation(const clang::Expr *expr,
                                      std::uint32_t result) {
-  if (expr->isTypeDependent() || !expr->getType()->isIntegerType() ||
+  // Some compiler-generated CFG nodes do not have a retained data-flow event.
+  // The operation is optional evidence; never index the per-body node table
+  // with the sentinel (or a stale event) while collecting it.  The enclosing
+  // extraction still contributes its ordinary control/data-flow facts and the
+  // missing scalar fact remains conservative rather than terminating analysis.
+  if (!expr || result == NoDataIndex || result >= facts_.nodes.size())
+    return;
+  const auto type = expr->getType();
+  if (expr->isTypeDependent() || type.isNull() || !type->isIntegerType() ||
       facts_.nodes[result].kind != DataNodeKind::Value)
     return;
   IntegerOperationT<std::uint32_t> op{

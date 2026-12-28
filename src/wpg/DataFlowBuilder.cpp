@@ -59,8 +59,26 @@ public:
     connectMemory();
     std::vector<Memory>().swap(memory);
     for (const auto &field : program.nativeRecordFields) {
+      const auto owners = pointerValues.equal_range(field.object);
+      for (auto owner = owners.first; owner != owners.second; ++owner) {
+        const auto initializers = pointerValues.equal_range(field.initializer);
+        if (initializers.first == initializers.second) {
+          const auto initializer = graph->addNode({{}, DataNodeKind::Value, 0});
+          graph->addRecordField(owner->second, field.identity, initializer);
+        } else {
+          for (auto initializer = initializers.first;
+               initializer != initializers.second; ++initializer)
+            graph->addRecordField(owner->second, field.identity,
+                                  initializer->second);
+        }
+      }
       const auto objectTargets = pta.pointsTo(field.object);
-      for (const auto object : objectTargets) {
+      // Keep a native field declaration even when PTA has not produced a
+      // concrete storage target yet.  The field/object relationship is still
+      // useful to downstream semantic models, but the provisional object must
+      // remain explicitly non-unique and carry an unknown-address gap.  An
+      // empty target set is not proof that the field is absent.
+      const auto publish = [&](Andersen::Node object, bool provisional) {
         auto objectNode = graph->objectNode(object);
         if (!objectNode) {
           const auto existing = objectNodes.find(object);
@@ -74,19 +92,50 @@ public:
         } else {
           objectNodes.try_emplace(object, *objectNode);
         }
-        const auto initializer = graph->addNode({{}, DataNodeKind::Value, 0});
-        graph->addRecordField(*objectNode, field.identity, initializer);
-        if (field.pointer)
-          associations.push_back({initializer, field.initializer, false});
-        std::vector<FunctionId> targets;
-        for (const auto target : pta.pointsTo(field.initializer)) {
-          if (callables) {
-            const auto found = callables->find(target);
-            if (found != callables->end()) targets.push_back(found->second);
-          }
+        // Reuse the extracted initializer identity whenever it is available.
+        // Creating a fresh placeholder here severs the native record -> value
+        // -> callable chain even though the value was already recovered by
+        // the DFG builder.
+        std::vector<DataNodeId> initializers;
+        const auto values = pointerValues.equal_range(field.initializer);
+        for (auto value = values.first; value != values.second; ++value)
+          initializers.push_back(value->second);
+        if (initializers.empty())
+          initializers.push_back(graph->addNode({{}, DataNodeKind::Value, 0}));
+        const auto existing = graph->recordFields(*objectNode);
+        for (const auto initializer : initializers) {
+          const auto duplicate = std::any_of(
+              existing.begin(), existing.end(), [&](const auto &record) {
+                return record.first == field.identity && record.second == initializer;
+              });
+          if (!duplicate)
+            graph->addRecordField(*objectNode, field.identity, initializer);
         }
-        graph->addCallableTargets(initializer, std::move(targets));
+        for (const auto initializer : initializers) {
+          if (field.pointer)
+            associations.push_back({initializer, field.initializer, false});
+          std::vector<FunctionId> targets;
+          for (const auto target : pta.pointsTo(field.initializer)) {
+            if (callables) {
+              const auto found = callables->find(target);
+              if (found != callables->end()) targets.push_back(found->second);
+            }
+          }
+          graph->addCallableTargets(initializer, std::move(targets));
+        }
+        if (provisional)
+          graph->addGap({{}, DataGapKind::UnknownAddress, {}});
+      };
+      if (objectTargets.empty()) {
+        // The direct owner/value association already published a usable field
+        // when it exists.  Only synthesize a provisional owner if extraction
+        // supplied no owner identity at all.
+        if (owners.first == owners.second)
+          publish(field.object, true);
       }
+      else
+        for (const auto object : objectTargets)
+          publish(object, false);
     }
     if (retain) {
       Profiler::Scope phase(profiler, "pointer_projection");
@@ -155,9 +204,24 @@ private:
         if (value.data >= facts.nodes.size())
           continue;
         const DataNodeId id{base + value.data};
+        pointerValues.emplace(value.pointer, id);
         if (retain)
           associations.push_back({id, value.pointer, value.unsupported});
-        if (callables && value.callableArgument)
+        // A value may lose its source-level callable flag while crossing a
+        // field assignment or an aggregate projection.  If PTA resolves the
+        // value to a known function object, retain it in the callable
+        // projection anyway.  This is still only value correspondence: it
+        // does not establish that the function is invoked.
+        bool callable = value.callableArgument;
+        if (callables && !callable) {
+          for (const auto target : pta.pointsTo(value.pointer)) {
+            if (callables->contains(target)) {
+              callable = true;
+              break;
+            }
+          }
+        }
+        if (callables && callable)
           callbacks.push_back({id, value.pointer, false});
       }
     for (const auto &[source, target] : facts.values)
@@ -419,6 +483,7 @@ private:
   Profiler *profiler;
   const std::map<Andersen::Node, FunctionId> *callables;
   std::vector<PointerAssociation> associations, callbacks;
+  std::multimap<std::uint32_t, DataNodeId> pointerValues;
   std::map<std::uint32_t, DataNodeId> objectNodes;
   DataNodeId programMemory;
 };
