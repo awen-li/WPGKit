@@ -2965,7 +2965,8 @@ CallGraphResult Engine::snapshot(bool consume) {
     const auto id = function.id;
     result.names.emplace(id, function.name);
     result.usrs.emplace(id, function.usr);
-    if (function.usesModel())
+    if (function.usesModel() ||
+        (function.body && function.model == ExternalModel::DefaultAllocate))
       result.externalModels.emplace(id, function.model);
   }
   result.reachable = consume ? std::move(reached_) : reached_;

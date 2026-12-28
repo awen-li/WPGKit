@@ -27,8 +27,7 @@ public:
     for (const auto &input : functions)
       if (input.facts) {
         const auto *cfg = program.cfg(input.body);
-        if (cfg && program.reachable.contains(cfg->function) &&
-            !program.externalModels.contains(cfg->function)) {
+        if (cfg && program.reachable.contains(cfg->function)) {
           nodes += input.facts->nodes.size();
           edges += input.facts->values.size() + input.facts->uses.size() +
                    input.facts->memory.size();
@@ -190,8 +189,7 @@ private:
 
   void addFunction(const DataFlowInput &input) {
     const auto *captured = program.cfg(input.body);
-    if (!captured || !program.reachable.contains(captured->function) ||
-        program.externalModels.contains(captured->function))
+    if (!captured || !program.reachable.contains(captured->function))
       return;
     if (!captured->graph || !input.facts) {
       graph->addGap({{input.body, {}, 0}, DataGapKind::MissingCFG, {}});

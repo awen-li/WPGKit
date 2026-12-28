@@ -70,6 +70,7 @@ add_test(NAME wpgkit.installed_clients COMMAND "${CMAKE_COMMAND}"
   "-DCXX_FLAGS=${CMAKE_CXX_FLAGS}"
   "-DLLVM_DIR=${LLVM_DIR}"
   "-DCLANG_INCLUDE=${WPGKIT_CLANG_INCLUDE_DIR}"
+  "-DGENERATOR=${CMAKE_GENERATOR}"
   "-DCONFIG=$<CONFIG>"
   -P "${CMAKE_CURRENT_SOURCE_DIR}/InstalledClients.cmake")
 set_tests_properties(wpgkit.files wpgkit.empty_external_models_inputs

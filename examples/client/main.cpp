@@ -31,7 +31,7 @@ int main(int argc, char **argv) {
       }
       // These graph queries run after the native AST has been destroyed.
       if (!result->finalized || (input == 0 && !result->closedWithinInputs()) ||
-          result->reachable.size() != (sensitive ? 3u : 4u) ||
+          result->reachable.size() != 4u ||
           result->calls.size() != 2 || !result->interCFG ||
           result->interCFG->connections().size() != (sensitive ? 2u : 3u) ||
           !result->dataFlow || result->dataFlow->edges().empty() ||

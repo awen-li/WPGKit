@@ -8,14 +8,19 @@ function(run)
 endfunction()
 file(MAKE_DIRECTORY "${WORK_DIR}")
 # Remove old installed headers so they cannot mask packaging errors.
-file(REMOVE_RECURSE "${WORK_DIR}/stage" "${WORK_DIR}/relocated")
+file(REMOVE_RECURSE "${WORK_DIR}/stage" "${WORK_DIR}/relocated"
+     "${WORK_DIR}/client-build")
 run("${CMAKE_COMMAND}" --install "${BUILD_DIR}" --config "${CONFIG}"
   --prefix "${WORK_DIR}/stage")
 # Consume a relocated installation, never the source/build tree's headers.
 file(MAKE_DIRECTORY "${WORK_DIR}/relocated")
 file(COPY "${WORK_DIR}/stage/" DESTINATION "${WORK_DIR}/relocated")
 file(REMOVE_RECURSE "${WORK_DIR}/stage")
-run("${CMAKE_COMMAND}" -S "${CLIENT_DIR}" -B "${WORK_DIR}/client-build"
+set(client_generator)
+if(GENERATOR)
+  set(client_generator -G "${GENERATOR}")
+endif()
+run("${CMAKE_COMMAND}" ${client_generator} -S "${CLIENT_DIR}" -B "${WORK_DIR}/client-build"
   "-DCMAKE_PREFIX_PATH=${WORK_DIR}/relocated" "-DLLVM_DIR=${LLVM_DIR}"
   "-DWPGKIT_CLANG_INCLUDE_DIR=${CLANG_INCLUDE}"
   "-DCMAKE_CXX_COMPILER=${CXX}" "-DCMAKE_C_COMPILER=${CC}"
