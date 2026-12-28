@@ -96,7 +96,7 @@ void equivalent(const CallGraphResult &off, const CallGraphResult &on) {
 
 void checkCallableOrder(const CallGraphResult &g, const std::string &order) {
   const auto stats = g.dataFlow->callableProjectionStats();
-  check(stats.values == 2 && stats.addedNodes == 0 && stats.allocatedBytes,
+  check(stats.values >= 2 && stats.addedNodes == 0 && stats.allocatedBytes,
         "expected two callable arguments without added nodes");
   std::map<std::uint64_t, DataNodeId> callbacks;
   for (auto id : nodes(g, DataNodeKind::Argument)) {

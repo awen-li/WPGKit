@@ -124,9 +124,11 @@ void boundaries(bool fields) {
         "struct Type { volatile int tag; Callback cb; };"}) {
     const std::string keyword =
         std::string(shape).starts_with("union") ? "union" : "struct";
-    const auto code =
-        prelude + shape + keyword + R"c( Type record = {.cb = first};
-        void entry(void) { record.cb(&record); })c";
+    const auto code = prelude + shape + R"c(
+        void entry(void) {
+          )c" + keyword + R"c( Type record = {.cb = first};
+          record.cb(&record);
+        })c";
     const auto result = analyze(code, fields);
     check(targets(result).empty(), "unsupported layout not newly interpreted");
     check(result.calls.size() == 1 && result.calls.front().unresolved,
