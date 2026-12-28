@@ -78,6 +78,22 @@ public:
       // useful to downstream semantic models, but the provisional object must
       // remain explicitly non-unique and carry an unknown-address gap.  An
       // empty target set is not proof that the field is absent.
+      // Global/static aggregate fields are captured outside a function body,
+      // so they have no entry in pointerValues.  Keep a single owned graph
+      // node per PTA identity instead of creating a fresh placeholder for
+      // every field.  This is an identity projection only; it does not claim
+      // that the PTA node is a concrete object or that its contents are known.
+      const auto nativeValue = [&](Andersen::Node value) {
+        const auto found = nativeNodes.find(value);
+        if (found != nativeNodes.end()) return found->second;
+        // Keep the PTA identity in nativeNodes, not in the public Value slot.
+        // Value slots have body-local meaning; leaking a PTA node number here
+        // can accidentally make an unsupported aggregate look like a local
+        // value definition.
+        const auto node = graph->addNode({{}, DataNodeKind::Value, 0});
+        nativeNodes.emplace(value, node);
+        return node;
+      };
       const auto publish = [&](Andersen::Node object, bool provisional) {
         auto objectNode = graph->objectNode(object);
         if (!objectNode) {
@@ -101,7 +117,7 @@ public:
         for (auto value = values.first; value != values.second; ++value)
           initializers.push_back(value->second);
         if (initializers.empty())
-          initializers.push_back(graph->addNode({{}, DataNodeKind::Value, 0}));
+          initializers.push_back(nativeValue(field.initializer));
         const auto existing = graph->recordFields(*objectNode);
         for (const auto initializer : initializers) {
           const auto duplicate = std::any_of(
@@ -484,6 +500,7 @@ private:
   const std::map<Andersen::Node, FunctionId> *callables;
   std::vector<PointerAssociation> associations, callbacks;
   std::multimap<std::uint32_t, DataNodeId> pointerValues;
+  std::map<Andersen::Node, DataNodeId> nativeNodes;
   std::map<std::uint32_t, DataNodeId> objectNodes;
   DataNodeId programMemory;
 };
