@@ -346,6 +346,12 @@ public:
         watch(site, derived);
   }
 
+  void visitOverrides(FunctionId base, auto visit) const {
+    if (auto it = overrides_.find(base); it != overrides_.end())
+      for (auto derived : it->second)
+        visit(derived);
+  }
+
   void addCall(CallSiteId site, FunctionId base) {
     watch(site, base);
   }
@@ -356,10 +362,9 @@ public:
       const auto target = pending_.front();
       pending_.pop_front();
       targets.push_back(target);
-      if (const auto found = overrides_.find(target.function);
-          found != overrides_.end())
-        for (const auto derived : found->second)
-          watch(target.site, derived);
+      visitOverrides(target.function, [&](FunctionId derived) {
+        watch(target.site, derived);
+      });
     }
     return targets;
   }
@@ -394,7 +399,8 @@ public:
     return failedCFGs_;
   }
 
-  void extract(clang::ASTContext &unit);
+  void extract(clang::ASTContext &unit,
+               const std::vector<std::string> &roots = {});
   llvm::Expected<CallGraphResult> run(const std::vector<std::string> &roots,
                                       bool finalize = false,
                                       bool consume = false);
@@ -403,6 +409,20 @@ private:
   class Inventory final : public clang::RecursiveASTVisitor<Inventory> {
   public:
     explicit Inventory(Engine &engine) : engine_(engine) {}
+
+    // A reference from an omitted body can expose internal formals to
+    // unknown callers. An ordinary direct call does not take an address.
+    bool VisitCallExpr(clang::CallExpr *call) {
+      if (engine_.closure_)
+        direct_ = call->getCallee()->IgnoreParenImpCasts();
+      return true;
+    }
+    bool VisitDeclRefExpr(clang::DeclRefExpr *ref) {
+      if (engine_.closure_ && ref != direct_)
+        if (auto *fn = llvm::dyn_cast<clang::FunctionDecl>(ref->getDecl()))
+          engine_.closure_->exposed.insert(fn->getCanonicalDecl());
+      return true;
+    }
 
     bool shouldVisitTemplateInstantiations() const {
       return true;
@@ -417,6 +437,7 @@ private:
 
   private:
     Engine &engine_;
+    const clang::Expr *direct_ = nullptr;
   };
 
   class Body final : public clang::RecursiveASTVisitor<Body> {
@@ -568,6 +589,8 @@ private:
   }
 
   void rememberDefinition(const clang::FunctionDecl *decl);
+  void captureDefinition(FunctionId, const clang::FunctionDecl *);
+  void captureClosure(const std::vector<std::string> &);
   Andersen::Node functionObject(const clang::FunctionDecl *decl);
   void markExternalInputs(const Function &function);
   Andersen::Node returnNode(FunctionId function);
@@ -706,7 +729,21 @@ private:
   std::vector<std::shared_ptr<const CapturedCFG>> cfgs_;
   std::size_t failedCFGs_ = 0;
   std::vector<const clang::VarDecl *> globals_;
-  std::vector<const clang::FunctionDecl *> currentDefinitions_;
+  // Exists only during the one permitted import of a root-scoped snapshot.
+  struct Closure {
+    std::map<FunctionId, const clang::FunctionDecl *> definitions;
+    std::set<const clang::FunctionDecl *> exposed;
+    std::set<FunctionId> requested;
+    std::deque<FunctionId> pending;
+
+    void demand(FunctionId id) {
+      if (id.isValid() && requested.insert(id).second)
+        pending.push_back(id);
+    }
+  };
+  Closure *closure_ = nullptr;
+  using Definition = std::pair<FunctionId, const clang::FunctionDecl *>;
+  std::vector<Definition> currentDefinitions_;
   std::set<const clang::FunctionDecl *> currentSeenDefinitions_;
   std::vector<Andersen::Fact> globalFacts_;
   std::set<TextId> inventoryLimitations_;
@@ -799,6 +836,21 @@ void Engine::rememberDefinition(const clang::FunctionDecl *decl) {
   }
   auto &function = ensureFunction(id);
   function.name = metadata_.intern(definition->getQualifiedNameAsString());
+  if (closure_) {
+    auto [first, inserted] =
+        closure_->definitions.try_emplace(function.id, definition);
+    if (inserted) {
+      markBodyDirty(function.id);
+      // A requested declaration can acquire a body as Clang instantiates it.
+      if (closure_->requested.contains(function.id))
+        closure_->pending.push_back(function.id);
+      return;
+    }
+    // Only a second definition of this USR requires a structural hash.
+    if (!function.definitionHash)
+      function.definitionHash =
+          DefinitionHash(activeUnitId_).compute(*first->second);
+  }
   const auto hash = DefinitionHash(activeUnitId_).compute(*definition);
   if (!function.definitionHash) {
     function.definitionHash = hash;
@@ -806,7 +858,8 @@ void Engine::rememberDefinition(const clang::FunctionDecl *decl) {
   } else if (*function.definitionHash != hash) {
     function.conflictingDefinitions = true;
   }
-  currentDefinitions_.push_back(definition);
+  if (!closure_)
+    currentDefinitions_.emplace_back(function.id, definition);
 }
 
 bool Engine::Inventory::VisitVarDecl(clang::VarDecl *decl) {
@@ -873,6 +926,8 @@ Andersen::Node Engine::functionObject(const clang::FunctionDecl *decl) {
     return found->second;
   const auto node = pta_.addNode();
   functionObjects_.emplace(function.id, node);
+  if (closure_)
+    closure_->demand(function.id);
   objectFunctions_.emplace(node, function.id);
   markExternalInputs(function);
   return node;
@@ -2541,13 +2596,85 @@ void Engine::finishCFGCapture(llvm::Expected<FunctionCFG> graph,
   cfgs_.push_back(std::move(captured));
 }
 
-void Engine::extract(clang::ASTContext &unit) {
+void Engine::captureDefinition(FunctionId id,
+                               const clang::FunctionDecl *definition) {
+  auto &function = functionAt(id);
+  if (function.body)
+    return;
+  if (const auto *method = llvm::dyn_cast<clang::CXXMethodDecl>(definition);
+      method && !method->isStatic())
+    receiverNode(id);
+  for (const auto *param : definition->parameters()) {
+    const auto kind = paramKind(param->getType());
+    function.params.push_back(
+        {kind == ParamKind::Other ? Andersen::Node{} : nodeFor(param), kind});
+  }
+  if (definition->isExternallyVisible() ||
+      functionObjects_.contains(function.id) ||
+      (closure_ && closure_->exposed.contains(definition->getCanonicalDecl())))
+    markExternalInputs(function);
+  activeDefinition_ = definition;
+  activeSources_ = &definition->getASTContext().getSourceManager();
+  BodyFacts body;
+  body.firstSite = sites_.size();
+  pta_.beginCapture();
+  captureCFG(*definition, id, body);
+  rootSelection_.capture(*definition, id);
+  body.constraints = pta_.endCapture();
+  body.endSite = sites_.size();
+  body.limitations = std::move(limitations_);
+  body.unknownMemoryEffects = unknownMemoryEffects_;
+  if (const auto root = rootDefinitions_.find(function.name);
+      root != rootDefinitions_.end())
+    root->second.insert(function.id);
+  function.body = std::make_unique<BodyFacts>(std::move(body));
+  markBodyDirty(function.id);
+  if (reached_.contains(function.id) || !function.callers.empty()) {
+    reached_.insert(function.id);
+    enqueueFunction(function.id);
+  }
+  limitations_.clear();
+  unknownMemoryEffects_ = false;
+}
+
+// Keep all overloads for the existing exact root resolver. The same
+// site capturer supplies direct edges, constructors and destructors.
+// functionObject enqueues indirect targets, including global callbacks.
+void Engine::captureClosure(const std::vector<std::string> &roots) {
+  auto &index = *closure_;
+  std::set<TextId> names;
+  for (const auto &name : roots)
+    names.insert(metadata_.find(name));
+  auto demand = [&](FunctionId id) { index.demand(id); };
+  for (const auto &[id, decl] : index.definitions)
+    if (names.contains(functionAt(id).name))
+      demand(id);
+  while (!index.pending.empty()) {
+    const auto id = index.pending.front();
+    index.pending.pop_front();
+    virtualDispatch_.visitOverrides(id, demand);
+    if (auto it = runtimeDelegates_.find(id); it != runtimeDelegates_.end())
+      demand(it->second);
+    auto it = index.definitions.find(id);
+    if (it == index.definitions.end() || functionAt(id).body)
+      continue;
+    const auto first = sites_.size();
+    captureDefinition(id, it->second);
+    for (std::size_t i = first; i < sites_.size(); ++i)
+      demand(sites_[i].directTarget);
+  }
+}
+
+void Engine::extract(clang::ASTContext &unit,
+                     const std::vector<std::string> &roots) {
   if (finalized_)
     throw std::logic_error("cannot import ASTs after CG/PTA finalization");
   overlayMayChange_ = true;
   activeUnitId_ = SourceUnitId{++nextUnitId_};
   limitations_.clear();
   unknownMemoryEffects_ = false;
+  Closure index;
+  closure_ = roots.empty() ? nullptr : &index;
   Inventory(*this).TraverseDecl(unit.getTranslationUnitDecl());
   pta_.beginCapture();
   for (const auto *global : globals_) {
@@ -2571,46 +2698,14 @@ void Engine::extract(clang::ASTContext &unit) {
   inventoryUnknownMemoryEffects_ |= unknownMemoryEffects_;
   limitations_.clear();
   unknownMemoryEffects_ = false;
-  for (std::size_t definitionIndex = 0;
-       definitionIndex < currentDefinitions_.size(); ++definitionIndex) {
-    const auto *definition = currentDefinitions_[definitionIndex];
-    const auto id = findFunction(usr(definition));
-    auto &function = functionAt(id);
-    if (function.body)
-      continue;
-    if (const auto *method = llvm::dyn_cast<clang::CXXMethodDecl>(definition);
-        method && !method->isStatic())
-      receiverNode(id);
-    for (const auto *param : definition->parameters()) {
-      const auto kind = paramKind(param->getType());
-      function.params.push_back(
-          {kind == ParamKind::Other ? Andersen::Node{} : nodeFor(param), kind});
+  if (roots.empty()) {
+    for (std::size_t i = 0; i < currentDefinitions_.size(); ++i) {
+      auto [id, definition] = currentDefinitions_[i];
+      captureDefinition(id, definition);
     }
-    if (definition->isExternallyVisible() ||
-        functionObjects_.contains(function.id))
-      markExternalInputs(function);
-    activeDefinition_ = definition;
-    activeSources_ = &definition->getASTContext().getSourceManager();
-    BodyFacts body;
-    body.firstSite = sites_.size();
-    pta_.beginCapture();
-    captureCFG(*definition, id, body);
-    rootSelection_.capture(*definition, id);
-    body.constraints = pta_.endCapture();
-    body.endSite = sites_.size();
-    body.limitations = std::move(limitations_);
-    body.unknownMemoryEffects = unknownMemoryEffects_;
-    if (const auto root = rootDefinitions_.find(function.name);
-        root != rootDefinitions_.end())
-      root->second.insert(function.id);
-    function.body = std::make_unique<BodyFacts>(std::move(body));
-    markBodyDirty(function.id);
-    if (reached_.contains(function.id) || !function.callers.empty()) {
-      reached_.insert(function.id);
-      enqueueFunction(function.id);
-    }
-    limitations_.clear();
-    unknownMemoryEffects_ = false;
+  } else {
+    captureClosure(roots);
+    closure_ = nullptr;
   }
   activeDefinition_ = nullptr;
   activeSources_ = nullptr;
@@ -2688,7 +2783,7 @@ llvm::Error Engine::beginRun(const std::vector<std::string> &roots,
     declarationNodes_.clear();
     functionObjects_.clear();
     std::vector<const clang::VarDecl *>().swap(globals_);
-    std::vector<const clang::FunctionDecl *>().swap(currentDefinitions_);
+    std::vector<Definition>().swap(currentDefinitions_);
     for (const auto &function : functions_)
       if (!function.body && function.model != ExternalModel::Unknown &&
           function.connectedCallers < function.callers.size()) {
@@ -2941,6 +3036,12 @@ CallGraphSession::operator=(CallGraphSession &&) noexcept = default;
 void CallGraphSession::addUnit(clang::ASTContext &unit) {
   Profiler::Scope phase(impl_->profiler, "fact_extraction");
   impl_->engine.extract(unit);
+}
+
+void CallGraphSession::addRootUnit(clang::ASTContext &unit,
+                                   const std::vector<std::string> &roots) {
+  Profiler::Scope phase(impl_->profiler, "fact_extraction");
+  impl_->engine.extract(unit, roots);
 }
 
 std::size_t CallGraphSession::cfgCount() const {

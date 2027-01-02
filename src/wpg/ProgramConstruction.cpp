@@ -4,9 +4,8 @@
 #include <atomic>
 
 namespace wpgkit {
-namespace {
 // This is an input/session coordinator, not another dependency analysis.
-class Construction final {
+class ProgramConstruction::Construction final {
 public:
   Construction(const SourceInventory &inventory,
                const ProgramAnalysisRequest &request, Profiler *profiler,
@@ -33,6 +32,7 @@ public:
       return llvm::createStringError(llvm::inconvertibleErrorCode(),
                                      "at least one root is required");
     if (request_.mode != ConstructionMode::WholeProgram &&
+        request_.mode != ConstructionMode::RootClosure &&
         request_.mode != ConstructionMode::Selective)
       return llvm::createStringError(llvm::inconvertibleErrorCode(),
                                      "unsupported construction mode");
@@ -43,7 +43,7 @@ public:
         return std::move(error);
       // Whole mode already imported every configured command; preserve the
       // existing one-shot lifecycle without constructing a provisional DFG.
-      if (request_.mode == ConstructionMode::WholeProgram)
+      if (request_.mode != ConstructionMode::Selective)
         break;
       auto graph = session_.analyze(request_.roots);
       if (!graph)
@@ -89,7 +89,7 @@ private:
           dependency != ConstructionDependency::GlobalDefinitions)
         return llvm::createStringError(llvm::inconvertibleErrorCode(),
                                        "unsupported construction dependency");
-    if (request_.mode == ConstructionMode::WholeProgram)
+    if (request_.mode != ConstructionMode::Selective)
       for (const auto &[source, command] : commands_)
         pending_.insert(source);
     else {
@@ -119,7 +119,11 @@ private:
       auto unit = input::parseUnit(*commands_.at(source), profiler_);
       if (!unit)
         return unit.takeError();
-      session_.addUnit((*unit)->getASTContext());
+      auto &context = (*unit)->getASTContext();
+      if (request_.mode == ConstructionMode::RootClosure && commands_.size() == 1)
+        session_.addRootUnit(context, request_.roots);
+      else
+        session_.addUnit(context);
       input::releaseAST(*unit, profiler_);
       loaded_.insert(source);
     }
@@ -164,7 +168,6 @@ private:
   std::set<std::string> globals_, pending_, loaded_;
   ConstructionCoverage coverage_;
 };
-} // namespace
 
 llvm::Expected<ProgramSnapshot> ProgramConstruction::analyze(
     const SourceInventory &inventory, const ProgramAnalysisRequest &request,

@@ -50,7 +50,10 @@ private:
   std::shared_ptr<const Data> data_;
 };
 
-enum class ConstructionMode { WholeProgram, Selective };
+// RootClosure narrows CFG and local fact extraction within a single command.
+// All declarations and global initializers are still indexed. Multiple commands
+// use whole-program import so later units can introduce callers or overrides.
+enum class ConstructionMode { WholeProgram, Selective, RootClosure };
 enum class ConstructionDependency { Calls, GlobalDefinitions };
 
 struct ProgramAnalysisRequest {
@@ -85,6 +88,8 @@ struct ProgramSnapshot {
 };
 
 class ProgramConstruction final {
+  class Construction;
+
 public:
   // Each request creates its own session. Published graphs are never resumed
   // or mutated. The profiler is borrowed only during this synchronous call.

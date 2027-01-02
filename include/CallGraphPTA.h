@@ -167,6 +167,9 @@ public:
   finalize(const std::vector<std::string> &qualifiedRoots) &&;
 
 private:
+  friend class ProgramConstruction;
+  // For one-shot, single-unit construction with fixed roots only.
+  void addRootUnit(clang::ASTContext &, const std::vector<std::string> &);
   struct Impl;
   std::unique_ptr<Impl> impl_;
 };
